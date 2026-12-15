@@ -165,3 +165,5 @@ If you find a bug or have a suggestion, please leave an [issue](https://github.c
 ## License
 
 MIT. © 2026 impinethanku.
+
+<p align="center"><a href="https://github.com/impinethanku/cot-for-orca/releases"><img src="media/badges/release.svg" alt="release" height="28"></a> <a href="LICENSE"><img src="media/badges/license.svg" alt="license" height="28"></a> <a href="https://orca.dev/download"><img src="media/badges/orca.svg" alt="Orca version" height="28"></a> <a href="#install"><img src="media/badges/platforms.svg" alt="platforms" height="28"></a></p>
