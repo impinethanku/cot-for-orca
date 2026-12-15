@@ -8,6 +8,8 @@
 
 <img src="media/cover.png" alt="CoT: while the agent thinks about redesigning the whole page, you step in with: Wait, just the button!">
 
+https://github.com/user-attachments/assets/46c4a86b-df6f-4ce4-8e40-97336bc08051
+
 I often watch an agent work and realize I left out something important. Other times I can see it heading the wrong way.
 
 Orca folds the thinking away once the answer arrives, so I made CoT. It keeps the reasoning your agent shares open next to the chat, so you can catch those moments while they happen. It runs on Windows, Mac and Linux.
