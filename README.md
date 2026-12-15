@@ -2,13 +2,17 @@
 
 [한국어](README.ko.md)
 
+<p align="center"><a href="https://github.com/impinethanku/cot-for-orca/releases"><img src="media/badges/release.svg" alt="release" height="28"></a> <a href="LICENSE"><img src="media/badges/license.svg" alt="license" height="28"></a> <a href="https://orca.dev/download"><img src="media/badges/orca.svg" alt="Orca version" height="28"></a> <a href="#install"><img src="media/badges/platforms.svg" alt="platforms" height="28"></a></p>
+
+**TL;DR:** CoT keeps your agent's thoughts open beside the chat so you can step in before it goes the wrong way. It shows the reasoning Orca folds away once the answer arrives. Works on Windows, Mac and Linux.
+
 <img src="media/cover.png" alt="CoT: while the agent thinks about redesigning the whole page, you step in with: Wait, just the button!">
 
 I often watch an agent work and realize I left out something important. Other times I can see it heading the wrong way.
 
 Orca folds the thinking away once the answer arrives, so I made CoT. It keeps the reasoning your agent shares open next to the chat, so you can catch those moments while they happen. It runs on Windows, Mac and Linux.
 
-The panel shows what the model shares: some models share their reasoning, some share a summary, and some share nothing.
+The panel shows what the model shares: some models share their reasoning, some share a summary, and some share nothing. Thoughts appear in the language the model uses, so they may be in English. Menus and labels are in Korean when Orca is set to Korean, and in English otherwise.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/demo-dark.gif">
@@ -58,7 +62,7 @@ The panel shows what the model shares: some models share their reasoning, some s
 
 - Files that look like they hold keys or passwords aren't previewed.
 - If a file was moved or deleted, CoT tells you.
-- On Windows, network folders and connected phones are left alone.
+- On Windows, CoT skips UNC network paths and connected-phone folders exposed through CrossDevice.
 
 ## Find something
 
@@ -125,7 +129,7 @@ On a Mac, use `Cmd` instead of `Ctrl`.
 You need Orca 1.4.300 or newer. Tested on Windows 11, macOS 15 and Ubuntu 26.04.
 
 1. Turn on plugins in Orca Settings → Plugins.
-2. Run this. Orca lists what the plugin can access and shows the command to approve it.
+2. Open a terminal (PowerShell on Windows, Terminal on macOS or Linux). If the `orca` command isn't found, turn on Orca's CLI in Settings → General → Orca CLI. Run the command below. Orca lists what the plugin can access and shows the command to approve it.
 
    ```sh
    orca plugin install impinethanku/cot-for-orca
@@ -151,6 +155,8 @@ orca plugin list
 orca plugin update <key>
 orca plugin uninstall <key>
 ```
+
+Replace `<key>` with the plugin key shown by `orca plugin list`. For CoT, the key is `impinethanku.cot-panel`.
 
 Found a bug? Open an issue and paste **Copy debug info** from settings. It leaves out chat text, file names and error messages.
 
