@@ -2,11 +2,11 @@
 
 [한국어](README.ko.md)
 
+<p align="center"><a href="https://github.com/impinethanku/cot-for-orca/releases"><img src="media/badges/release.svg" alt="release" height="28"></a> <a href="LICENSE"><img src="media/badges/license.svg" alt="license" height="28"></a> <a href="https://orca.dev/download"><img src="media/badges/orca.svg" alt="Orca version" height="28"></a> <a href="#install"><img src="media/badges/platforms.svg" alt="platforms" height="28"></a></p>
+
 **TL;DR:** CoT keeps your agent's thoughts open beside the chat so you can step in before it goes the wrong way. It shows the reasoning Orca folds away once the answer arrives. Works on Windows, Mac and Linux.
 
 <img src="media/cover.png" alt="CoT: while the agent thinks about redesigning the whole page, you step in with: Wait, just the button!">
-
-<p align="center"><a href="https://github.com/impinethanku/cot-for-orca/releases"><img src="media/badges/release.svg" alt="release" height="28"></a> <a href="LICENSE"><img src="media/badges/license.svg" alt="license" height="28"></a> <a href="https://orca.dev/download"><img src="media/badges/orca.svg" alt="Orca version" height="28"></a> <a href="#install"><img src="media/badges/platforms.svg" alt="platforms" height="28"></a></p>
 
 I often watch an agent work and realize I left out something important. Other times I can see it heading the wrong way.
 
