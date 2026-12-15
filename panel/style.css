@@ -1,0 +1,211 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+html.light { color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { display: flex; flex-direction: column; position: relative; background: var(--orca-background); color: var(--orca-foreground); font-family: var(--orca-font-sans); }
+header { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 16px; border-bottom: 1px solid var(--orca-border); font-size: 12px; }
+header div { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header b { font-weight: 600; font-size: 13px; }
+header span { color: var(--orca-muted-foreground); }
+#title { margin-left: 8px; }
+#state { white-space: nowrap; }
+#view { flex: 1; scrollbar-width: thin; scrollbar-color: var(--orca-border) transparent; overflow-y: auto; overflow-x: hidden; outline: none; overflow-anchor: none; }
+#view:focus-visible { box-shadow: inset 0 0 0 2px var(--orca-ring); }
+/* 짧을 때도 지금 생각이 아래쪽에 오게 한다 */
+#list { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; --pr: min(var(--right, 18px), max(8px, (100vw - 185px) / 2)); --pl: min(var(--left, 18px), max(8px, (100vw - 185px) / 2)); padding: 16px var(--pr) calc(100vh - var(--spot, 76) * 1vh) var(--pl); --size: 1; --line: 1.7; --gap: calc((var(--line) - 0.7) * 5px); }
+#list[data-align="center"] { text-align: center; }
+#list[data-align="right"] { text-align: right; }
+p { margin: 0; overflow-wrap: anywhere; word-break: keep-all; }
+p[data-key] { position: relative; }
+.thought { font-size: calc(15.5px * var(--size)); line-height: var(--line); padding: var(--gap) 0; color: var(--orca-muted-foreground); transition: color 0.45s ease; }
+.thought.first { padding-top: calc(9px + var(--gap)); }
+/* 생각 사이에 한 일: 세모와 한 줄. 누르면 하나씩 줄을 나눠 펼친다 */
+/* 세모 칸의 높이를 글 한 줄과 똑같이 둬서, 글씨 크기가 어떻든 접을 때도 펼칠 때도 첫 줄이 세모 가운데에 온다 */
+.work { display: flex; align-items: flex-start; gap: 4px; margin: 12px 0 2px; font-size: calc(12px * var(--size)); line-height: 1.5; cursor: pointer; }
+.tri { flex: none; display: grid; place-items: center; width: 18px; height: calc(18px * var(--size)); margin-left: -4px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--orca-muted-foreground); cursor: pointer; }
+.tri svg { width: calc(13px * var(--size)); height: calc(13px * var(--size)); stroke-width: 2.2; transition: rotate 0.15s; }
+/* 설정에서 도구 사용을 끄면 숨긴다. 줄은 그대로 있어 다시 켜면 바로 나온다 */
+#list.quiet .work { display: none; }
+/* 숨긴 줄을 건너서도 대기 선 간격과 새 차례의 긴 선이 그대로이게 한다 */
+#list.quiet .work.turn + .thought { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--orca-border); }
+#list.quiet .work + .gap { margin-top: calc(16px - var(--gap)); }
+#list.quiet .gap:not([hidden]) + .work + .thought { margin-top: -6px; padding-top: 0; border-top: 0; }
+.work.one, .work.one .tri { cursor: default; }
+.work.one .tri svg { display: none; }
+.work.one .tri::before { content: ""; width: calc(7px * var(--size)); border-top: 1.5px solid currentColor; }
+.work.open .tri svg { rotate: 90deg; }
+.work.open span { overflow: visible; white-space: normal; }
+.work.open b { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding-bottom: 3px; }
+#list[data-align="center"] .work { justify-content: center; }
+#list[data-align="right"] .work { justify-content: flex-end; }
+.work span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work em { flex: none; font-style: normal; }
+/* 한 일은 Orca의 성공 색, 실패는 Orca 채팅과 같은 오류 색 */
+.work { color: #147638; }
+html.dark .work { color: #86efac; }
+.work b { font-weight: inherit; }
+.work .bad { color: var(--orca-destructive); }
+/* 내가 보낸 글: 채팅처럼 오른쪽 말풍선 한 줄, 누르면 전체. 복사 아이콘은 말풍선 왼쪽 */
+.ask { display: flex; justify-content: flex-end; align-items: flex-end; margin: 22px 0 8px; font-size: calc(13px * var(--size)); line-height: 1.5; }
+.ask span { max-width: 88%; padding: 5px 12px; border-radius: 14px; background: var(--orca-secondary); color: var(--orca-secondary-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask.can span { cursor: pointer; }
+.ask.open span { white-space: pre-wrap; text-align: left; }
+.ask span:focus-visible { outline: 2px solid var(--orca-ring); outline-offset: 1px; }
+.ask .copy { position: static; flex: none; margin: 0 4px 0 0; }
+.skip { display: none; }
+.clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: visible clip; }
+.unfold { align-self: flex-start; margin: 6px 0; padding: 3px 10px; border: 1px solid var(--orca-border); border-radius: 12px; background: none; color: var(--orca-muted-foreground); font: 12px var(--orca-font-sans); cursor: pointer; }
+.unfold:hover { background: var(--orca-accent); color: var(--orca-accent-foreground); }
+#list[data-align="center"] .unfold { align-self: center; }
+#list[data-align="right"] .unfold { align-self: flex-end; }
+#list > .dots { margin: 8px 0; }
+.turn { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--orca-border); }
+/* 사람의 답을 기다린 시간 */
+.gap { display: flex; align-items: center; gap: 10px; margin: 16px 0 22px; font-size: calc(12px * var(--size)); line-height: 1.5; color: var(--orca-muted-foreground); }
+.gap[hidden] { display: none; }
+.gap::before, .gap::after { content: ""; flex: 1; min-width: 12px; border-top: 2px dotted color-mix(in srgb, var(--orca-muted-foreground) 55%, transparent); }
+/* 생각과 한 일에 걸린 시간 */
+p > time, .dots time { font-size: calc(12px * var(--size)); font-weight: 400; color: var(--orca-muted-foreground); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.thought > time { margin-left: 0.5em; }
+.work > time, .work > .dots { flex: none; margin-left: 4px; overflow: visible; }
+.work { padding-right: 10px; } /* 긴 줄에서도 복사 아이콘이 시간을 가리지 않게 */
+/* 선 위아래로 보이는 간격을 같게: 앞뒤 줄이 저마다 가진 여백을 뺀다 */
+.thought + .gap { margin-top: calc(16px - var(--gap)); }
+.ask + .gap { margin-top: 14px; }
+.gap:not([hidden]) + .ask { margin-top: 0; }
+.gap:not([hidden]) + .thought { margin-top: -6px; padding-top: 0; border-top: 0; }
+.gap:not([hidden]) + .work { margin-top: -4px; padding-top: 0; border-top: 0; }
+.thought.now { color: var(--orca-foreground); }
+.thought.in { animation: in 0.35s ease-out; }
+code { font-family: var(--orca-font-mono); font-size: 0.88em; }
+.cursor { font-family: var(--orca-font-mono); font-size: 20px; font-weight: 700; line-height: 1.5; padding-top: 6px; }
+.cursor i { font-style: normal; animation: blink 1.1s steps(1) infinite; }
+.empty { color: var(--orca-muted-foreground); font-size: 13px; line-height: 1.6; }
+#now { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 7px 14px; border: 1px solid var(--orca-border); border-radius: var(--orca-radius); background: var(--orca-popover); color: var(--orca-popover-foreground); font: 500 12.5px var(--orca-font-sans); cursor: pointer; }
+#now:hover { background: var(--orca-accent); color: var(--orca-accent-foreground); }
+#now:focus-visible { outline: 2px solid var(--orca-ring); outline-offset: 2px; }
+svg { display: block; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#gear, #seek, #up, #down, #shut, .copy { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--orca-muted-foreground); cursor: pointer; }
+/* 문장이 끝난 바로 뒤에 겹쳐 띄워 글 자리를 차지하지 않는다 */
+.copy { position: absolute; display: inline-grid; margin: calc((15.5px * var(--line) * var(--size) - 26px) / 2) 0 0 2px; background: var(--orca-background); }
+.work .copy { z-index: 1; margin-top: calc((18px * var(--size) - 26px) / 2); }
+#gear:hover, #seek:hover, #up:enabled:hover, #down:enabled:hover, #shut:hover, #seek[aria-expanded="true"], .copy:hover { background: var(--orca-accent); color: var(--orca-accent-foreground); }
+#set { position: fixed; inset: 42px 8px auto auto; max-width: calc(100vw - 16px); max-height: calc(100vh - 50px); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--orca-border) transparent; margin: 0; padding: 6px 14px; border: 1px solid var(--orca-border); border-radius: var(--orca-radius); background: var(--orca-popover); color: var(--orca-popover-foreground); font-size: 13px; }
+#set .group { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--orca-border); }
+.row { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
+.size { display: flex; align-items: center; gap: 4px; }
+output { width: 42px; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; }
+#set button { min-width: 28px; height: 28px; padding: 0 10px; border: 1px solid var(--orca-border); border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+#set .size button { padding: 0; }
+#set button:hover:enabled { background: var(--orca-accent); color: var(--orca-accent-foreground); }
+#set button:disabled { opacity: 0.4; cursor: default; }
+#align button { display: grid; place-items: center; }
+.seg [aria-pressed="true"] { background: var(--orca-accent); color: var(--orca-accent-foreground); border-color: currentColor; }
+#set input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--orca-foreground); cursor: pointer; }
+#set input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--orca-foreground); cursor: pointer; }
+#note { width: 0; min-width: 100%; padding: 2px 0 8px; font-size: 12px; color: var(--orca-muted-foreground); }
+button:focus-visible, #set input:focus-visible { outline: 2px solid var(--orca-ring); outline-offset: 1px; }
+.file { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; cursor: pointer; }
+.file:hover { text-decoration-color: currentColor; }
+.folder { position: absolute; display: inline-grid; place-items: center; width: 22px; height: 22px; margin: calc((18px * var(--size) - 22px) / 2) 0 0 3px; padding: 0; border: 0; border-radius: 6px; background: var(--orca-background); color: inherit; cursor: pointer; }
+/* 이름과 아이콘 사이의 틈을 지나는 동안에도 사라지지 않게 잇는다 */
+.folder::before { content: ""; position: absolute; inset: 0 100% 0 -6px; }
+.work:has(.folder) > span ~ * { translate: var(--push, 0); }
+.folder:hover { background: var(--orca-accent); color: var(--orca-accent-foreground); }
+#peek { position: fixed; z-index: 1; padding: 4px; border: 1px solid var(--orca-border); border-radius: 6px; background: var(--orca-popover); color: var(--orca-popover-foreground); pointer-events: none; }
+#peek canvas { display: block; border-radius: 3px; }
+#peek pre { width: max-content; max-width: min(420px, calc(100vw - 26px)); margin: 0; padding: 4px 6px; overflow: hidden; font: 11px/1.5 var(--orca-font-mono); }
+#peek p { padding: 3px 6px; font-size: 12px; }
+.dots { margin-left: 0.45em; white-space: nowrap; }
+.dots i { display: inline-block; width: 0.22em; height: 0.22em; margin-right: 0.22em; border-radius: 50%; background: currentColor; vertical-align: 0.22em; animation: dot 1.2s infinite; }
+.dots i:nth-child(2) { animation-delay: 0.2s; }
+.dots i:nth-child(3) { animation-delay: 0.4s; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@keyframes dot { 0%, 70%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .thought { transition: none; } .thought.in, .cursor i, .dots i { animation: none; } .tri svg { transition: none; } }
+#list { transition: opacity 0.2s; }
+#list.stale { opacity: 0.45; }
+.stale .dots, .stale .cursor { visibility: hidden; }
+.thought small { display: block; margin-top: 4px; font-size: 12px; color: var(--orca-muted-foreground); }
+#seek { margin-right: -6px; }
+#find { display: flex; align-items: center; gap: 6px; padding: 5px 8px 5px 16px; border-bottom: 1px solid var(--orca-border); }
+#find[hidden] { display: none; }
+#query { flex: 1; min-width: 0; height: 28px; padding: 0; border: 0; outline: none; background: none; color: inherit; font: 13px var(--orca-font-sans); }
+#query::placeholder { color: var(--orca-muted-foreground); }
+#find:focus-within { border-bottom-color: var(--orca-ring); }
+#count { width: auto; font-size: 12px; white-space: nowrap; color: var(--orca-muted-foreground); }
+#hits { position: absolute; inset: 80px 0 0; z-index: 1; overflow-y: auto; padding: 6px 0; background: var(--orca-background); scrollbar-width: thin; scrollbar-color: var(--orca-border) transparent; }
+#hits button { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; width: calc(100% - 32px); margin: 0 16px; padding: 0; border: 0; background: none; color: var(--orca-muted-foreground); font: 13px/1.55 var(--orca-font-sans); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+#hits button + button { margin-top: 12px; }
+#hits button:hover, #hits button:focus-visible { color: var(--orca-foreground); }
+#hits button.ask { font-weight: 600; color: var(--orca-foreground); }
+#hits button.work { font-size: 12px; }
+#up, #down { width: 22px; margin-right: -4px; }
+#up:disabled, #down:disabled { opacity: 0.35; cursor: default; }
+#hits button[aria-current] { color: var(--orca-foreground); box-shadow: -8px 0 0 var(--orca-background), -10px 0 0 var(--orca-ring); }
+#hits .empty { padding: 10px 16px; }
+#hits.stale { opacity: 0.45; }
+#peek { z-index: 2; }
+mark { background: color-mix(in srgb, var(--orca-ring) 35%, transparent); color: inherit; border-radius: 2px; }
+p.found { border-radius: 4px; background: color-mix(in srgb, var(--orca-ring) 22%, transparent); }
+.dots time { margin-left: 0.4em; font-size: calc(12px * var(--size)); font-weight: 400; color: var(--orca-muted-foreground); font-variant-numeric: tabular-nums; }
+.dots time:empty { display: none; }
+/* 긴 기록은 묶음으로 나눠 화면 밖의 묶음은 그리지 않는다. 글 밖으로 나온 아이콘이 잘리지 않게 양옆 여백까지 묶음에 넣는다 */
+.chunk { display: flex; flex-direction: column; flex: none; margin: 0 calc(-1 * var(--pr)) 0 calc(-1 * var(--pl)); padding: 0 var(--pr) 0 var(--pl); content-visibility: auto; contain-intrinsic-size: auto calc(2200px * var(--size)); }
+#view:has(.chunk) { overflow-anchor: auto; }
+/* 설정: 이름은 왼쪽 한 줄, 조절하는 것은 모두 같은 폭으로 오른쪽 한 줄에 맞춘다 */
+/* 열은 창 하나에 한 번만 정하고 모든 줄이 물려받는다. 이름 열은 가장 긴 이름만큼만 */
+#set:popover-open { display: grid; grid-template-columns: max-content 108px; column-gap: 16px; }
+#set > * { grid-column: 1 / -1; }
+.pads { display: grid; grid-template-columns: subgrid; align-items: center; }
+.pads > * { min-height: 32px; display: flex; align-items: center; }
+.pads .sub { padding-left: 10px; color: var(--orca-muted-foreground); }
+.pads .sub, .pads .sub + input { min-height: 26px; }
+.pads > .size { min-height: 0; height: 26px; gap: 0; border: 1px solid var(--orca-border); border-radius: 6px; overflow: hidden; }
+#set .size > * { flex: 1; min-width: 0; height: 100%; border: 0; border-radius: 0; color: var(--orca-muted-foreground); }
+/* 숫자와 글자는 글꼴마다 위아래 여백이 달라, 대문자 높이로 잘라 칸 가운데에 둔다 */
+#set .size output { height: auto; color: inherit; font-size: 12px; line-height: 1; text-box: trim-both cap alphabetic; }
+#set .size button { display: grid; place-items: center; }
+#set .size svg { width: 12px; height: 12px; stroke-width: 2; }
+#set .seg button { font-size: 12px; }
+#set .seg:not(#align) button { flex: auto; padding: 0 7px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+#set .size button:hover:enabled, #set .seg [aria-pressed="true"] { color: var(--orca-foreground); }
+#set .seg [aria-pressed="true"] { background: color-mix(in srgb, var(--orca-foreground) 14%, transparent); }
+#set .size button:focus-visible { outline-offset: -2px; }
+#set #align svg { width: 14px; height: 14px; stroke-width: 1.8; }
+#linked { gap: 8px; width: max-content; color: var(--orca-muted-foreground); cursor: pointer; }
+#linked svg { width: 13px; height: 13px; }
+#linked:has(:checked) { color: inherit; }
+#set input[type="range"] { appearance: none; height: 26px; background: none; }
+#set input[type="range"]::-webkit-slider-runnable-track { --at: calc(5px + (100% - 10px) * var(--v, 0) / 100); height: var(--hair, 2px); background: linear-gradient(to right, var(--orca-muted-foreground) var(--at), var(--orca-border) var(--at)); }
+#set input[type="range"]::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; margin-top: calc((var(--hair, 2px) - 10px) / 2); border-radius: 50%; background: var(--orca-foreground); }
+#set input[type="checkbox"] { appearance: none; display: grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--orca-muted-foreground); border-radius: 4px; }
+#set input[type="checkbox"]:checked { border-color: var(--orca-foreground); background: var(--orca-foreground); }
+#set input[type="checkbox"]:checked::after { content: ""; width: 4px; height: 7px; margin-top: -2px; border: solid var(--orca-background); border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+#set label.pads { cursor: pointer; }
+#set label.pads > * { min-height: 30px; }
+#set label.pads > input { min-height: 0; }
+.foot { display: grid; grid-template-columns: max-content max-content; justify-content: space-between; }
+.foot > * { justify-self: start; }
+.foot > :nth-child(even) { justify-self: end; }
+#set #reset, #set #debug { min-width: 0; height: 28px; padding: 0; border: 0; border-radius: 4px; color: var(--orca-muted-foreground); font-size: 12px; }
+#set #reset.undo { color: var(--orca-foreground); text-decoration: underline; text-underline-offset: 3px; }
+#set #reset:hover:enabled, #set #debug:hover:enabled { background: none; color: var(--orca-foreground); }
+#set #export, #set #repo { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0; border: 0; border-radius: 4px; text-align: left; }
+#set #repo { gap: 6px; color: var(--orca-muted-foreground); }
+#set #repo[hidden] { display: none; }
+#repo svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+#set #export:hover:enabled, #set #repo:hover:enabled { background: none; color: var(--orca-foreground); }
+#export::after { content: ""; width: 14px; height: 14px; background: var(--orca-muted-foreground); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11m-5-5 5 5 5-5M5 20h14'/%3E%3C/svg%3E") center / contain no-repeat; }
+#export:hover:enabled::after { background: var(--orca-foreground); }
+@media (forced-colors: active) { #set input { forced-color-adjust: none; } }
+/* 한꺼번에 쏟아진 새 글: 여백에 첫 줄의 점과, 끝에서 흐려지는 얇은 선. 글 자리는 건드리지 않는다 */
+/* page: 사라지는 선이 짧아진 글 아래로 삐져나와 스크롤을 늘리지 않게 자른다 */
+#page { position: relative; display: flex; flex-direction: column; min-height: 100%; overflow: clip; }
+#rail { position: absolute; width: 1px; background: linear-gradient(var(--orca-ring) calc(100% - 64px), transparent); opacity: 0; pointer-events: none; transition: opacity 0.6s ease; }
+#rail.on { opacity: 0.6; }
+#rail::before { content: ""; position: absolute; top: -2px; left: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--orca-ring); }
+.stale ~ #rail { opacity: 0.2; }
+.ask .folder { background: var(--orca-secondary); }

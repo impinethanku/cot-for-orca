@@ -1,0 +1,156 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { dwell, keep, sentences } from "../src/lines.ts";
+import { command, image, local, pixels, run, screen, show, text } from "../src/files.ts";
+import { joinParts, type Item } from "../src/parts.ts";
+import { strings } from "../src/strings.ts";
+import { kind } from "../src/safe.ts";
+import { toMarkdown } from "../src/export.ts";
+import { builder, stateOf, toItems, workPart } from "../src/thoughts.ts";
+
+const ko = strings("ko-KR"), txt = (i: Item) => i.parts ? joinParts(i.parts, i.more ?? 0, ko) : i.text;
+const msg = (id: string, role: string, text: string, state = "completed") => ({ item_id: id, kind: "message", message_role: role, lifecycle_state: state, blocks: JSON.stringify([{ type: "text", text }]) });
+const tool = (id: string, name: string, state = "completed") => ({ item_id: id, kind: "tool-call", name, lifecycle_state: state });
+const turn = (state: string) => ({ item_id: "t", kind: "turn", lifecycle_state: state });
+
+test("문장으로 나누고 파일 이름의 점에서는 안 자름", () => {
+  assert.deepEqual(sentences("먼저 본다. `a.ts`를 고친다!\n- **다음** 줄"), [{ text: "먼저 본다. `a.ts`를 고친다!", lead: true }, { text: "다음 줄", lead: true }]);
+  assert.equal(sentences("이 문장은 충분히 길어서 혼자 한 줄을 차지해야 합니다. 이 문장도 마찬가지로 충분히 길어서 따로 나와야 합니다.").length, 2);
+  assert.deepEqual(sentences("  \n"), []);
+});
+test("생각과 그 사이에 한 일 한 줄만 남김", () => {
+  const items = toItems([msg("0", "user", "질문"), msg("1", "reasoning", "A."), { ...tool("2", "Read"), path: "C:\\a\\b.md" }, { ...tool("3", "Bash"), command: "ls", description: "List files" }, msg("4", "assistant", "답"), msg("5", "user", "또"), { ...tool("6", "Bash"), command: "git status" }, msg("7", "reasoning", "B.")]);
+  assert.deepEqual(items.map((i) => [i.kind, txt(i), i.turn]), [["thought", "A.", false], ["work", "읽음: b.md · List files", false], ["work", "git status", true], ["thought", "B.", false]]);
+});
+test("한 일 한 줄", () => {
+  const l = (o: object) => joinParts([workPart({ name: "shell", ...o }, "", 160)], 0, ko);
+  assert.equal(l({ command: '"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -NoProfile -Command \'orca bot list\'' }), "orca bot list");
+  assert.equal(l({ command: 'cd "C:/a b"; python x.py\necho 1' }), "python x.py echo 1");
+  assert.equal(l({ command: "/bin/bash -lc 'npm test'" }), "npm test"); assert.equal(l({ command: "pwsh -Command ls" }), "ls");
+  for (const command of ["git push -c user.name=x", "cargo publish -c foo"]) assert.equal(l({ command }), command);
+  assert.equal(l({ name: "web_search", description: "search", query: "qwen" }), "검색: qwen");
+  assert.equal(l({ name: "edit", path: "C:/a/b.ts" }), "고침: b.ts");
+  assert.equal(l({ name: "read", path: "/a/c.md" }), "읽음: c.md");
+  assert.equal(l({ name: "" }), "도구 사용");
+});
+test("턴 상태", () => {
+  assert.equal(stateOf([]), "done");
+  assert.equal(stateOf([turn("running")]), "thinking");
+  assert.equal(stateOf([turn("running"), tool("2", "Bash", "running")]), "tool");
+  assert.equal(stateOf([turn("running"), msg("3", "assistant", "x", "running")]), "answering");
+  assert.equal(stateOf([msg("1", "reasoning", "x"), turn("completed")]), "done");
+});
+test("밀리면 빨라짐", () => {
+  const l = "가".repeat(60);
+  assert.ok(dwell(l, 0, false) > dwell(l, 3, false) && dwell(l, 3, false) > dwell(l, 6, false) && dwell(l, 6, false) > dwell(l, 20, false));
+});
+test("내보내기 글", () => {
+  const md = (i: Partial<Item>) => toMarkdown({ id: "1", kind: "thought", text: "", turn: false, ...i }, ko);
+  assert.equal(md({ text: "A." }), "A.\n\n"); assert.equal(md({ kind: "ask", text: "hi\n둘" }), "---\n\n> hi\n> 둘\n\n");
+  assert.equal(md({ kind: "work", turn: true, parts: [{ text: "a.md", verb: "read" }, { text: "ls", bad: true }] }), "---\n\n- 읽음: a.md\n- ls (실패)\n\n");
+  assert.equal(md({ kind: "work", parts: [{ text: "a\n```\nb" }] }), "````\na\n```\nb\n````\n\n\n");
+});
+test("그림 크기를 머리말에서 읽음", () => {
+  const png = Buffer.alloc(30); png.writeUInt32BE(0x89504e47, 0); png.writeUInt32BE(60000, 16); png.writeUInt32BE(50000, 20); assert.deepEqual(pixels(png), [60000, 50000]);
+  const jpg = Buffer.alloc(60); Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]).copy(jpg); Buffer.from([0xff, 0xc2, 0, 17, 8, 0, 20, 0, 30]).copy(jpg, 20); assert.deepEqual(pixels(jpg), [30, 20]);
+  assert.equal(pixels(Buffer.alloc(40)), null);
+});
+test("리눅스에서 같은 부모가 띄운 프로세스의 화면 정보만 가져옴", { skip: process.platform !== "linux" }, async () => {
+  const child = spawn("sleep", ["20"], { env: { PATH: process.env.PATH, DISPLAY: ":77", XAUTHORITY: "/x=1", SECRET: "no", XDG_CONFIG_HOME: "/no", KDE_TOKEN: "no" } });
+  await new Promise((r) => child.once("spawn", r));
+  try { assert.deepEqual(await screen(process.pid), { DISPLAY: ":77", XAUTHORITY: "/x=1" }); assert.deepEqual(await screen(-1), {}); } finally { child.kill(); }
+});
+test("실행할 프로그램이 없으면 실패로 알림", async () => { assert.equal(await run(["no-such-program-cot", []]), "failed"); });
+const win = process.platform === "win32";
+test("띄우기 바로 전에 채팅을 옮겼으면 안 띄움", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cot-")), f = join(dir, "a.md"); writeFileSync(f, "x"); let asked = 0; const no = async () => { asked++; return false; };
+  try { assert.deepEqual([await show(f, false, no), await show(f, true, no), await show(join(dir, "gone.md"), true, no), asked], ["refused", "refused", "refused", 3]); } finally { rmSync(dir, { recursive: true }); }
+});
+test("파일 줄에만 경로가 붙음", () => {
+  const [cwd, abs] = win ? ["C:\\w", "C:\\a\\b.png"] : ["/w", "/a/b.png"];
+  const items = toItems([{ ...tool("1", "Read"), path: abs }, msg("2", "reasoning", "A."), { ...tool("3", "read"), path: "x/c.md" }, { ...tool("4", "Bash"), command: "ls" }, msg("5", "reasoning", "B."), { ...tool("6", "Bash"), command: "ls" }, { ...tool("7", "read"), path: "x/c.md" }], cwd);
+  assert.deepEqual(items.filter((i) => i.kind === "work").map((i) => [txt(i), i.parts!.map((p) => p.file ?? "")]), [["읽음: b.png", [abs]], ["읽음: c.md · ls", [join(cwd, "x", "c.md"), ""]], ["ls · 읽음: c.md", ["", join(cwd, "x", "c.md")]]]);
+});
+test("글 파일은 앞 열 줄만", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cot-")), put = (n: string, b: string | Buffer) => { const p = join(dir, n); writeFileSync(p, b); return p; };
+  try {
+    assert.equal(await text(put("a.md", Array.from({ length: 30 }, (_, i) => `${i}줄`).join("\r\n"))), Array.from({ length: 10 }, (_, i) => `${i}줄`).join("\n"));
+    assert.ok((await text(put("long.txt", "가".repeat(5000))))!.length === 160);
+    for (const [n, b] of [["b.bin", Buffer.from([65, 0, 66])], ["config.json", "{}"], ["cp949.txt", Buffer.from([0xb0, 0xa1, 0xb3, 0xaa])], ["empty.txt", ""], [".env", "A=1"], ["id.pem", "x"], ["my_token.txt", "x"]] as const) assert.equal(await text(put(n, b)), null, n);
+    assert.equal(await text(join(dir, "none.txt")), null); assert.equal(await text(dir), null);
+    for (const b of ['AWS_SECRET_ACCESS_KEY = "FIXTURE0000000"', "MY_API_KEY=FIXTURE0000000", 'const clientSecret: string = "FIXTURE0000000";', 'let apiKey: string | undefined = "FIXTURE0000000"', "const secret: Readonly<Record<string, string>>['a'] = 'FIXTURE0000000'", '"dbPassword": "FIXTURE0000000"', "x = { accessToken: 'FIXTURE0000000' }", 'const clientSecret:\n  string = "FIXTURE0000000";', 'let token:\n  | string\n  | undefined\n  = "FIXTURE0000000"', 'const secret: () => string = "FIXTURE0000000"', 'class A { secret?: string = "FIXTURE0000000" }', 'const clientSecret:\n { value: string; other: boolean }["value"]\n = "FIXTURE0000000"']) assert.equal(await text(put("s.ts", b)), null, b);
+    for (const b of ["const maxTokens = 100000000;", "const name = \"a long ordinary value\";", "import { tokenizer } from \"./tokenizer.ts\";", "const apiKey = \"\";", "const read = (token: Token) => x;", 'let clientSecret: string; const label = "ExampleTextOnly1234";', 'type User = { secret?: string; }; const title = "ExampleTextOnly1234";']) assert.equal(await text(put("n.ts", b)), b);
+  } finally { rmSync(dir, { recursive: true }); }
+});
+test("열 수 있는 파일만", async () => {
+  if (win) { assert.equal(local("C:/a/b.png"), "C:\\a\\b.png"); assert.equal(local("/c/a/b.png"), "c:\\a\\b.png");
+    for (const p of ["\\\\server\\a.png", "C:\\Users\\x\\CrossDevice\\p\\a.png", 'C:\\a" /x.png', "b.png", null]) assert.equal(local(p), null); }
+  else { assert.equal(local("/a/../b.png"), "/b.png"); for (const p of ["b.png", "C:\\a.png", "/a\nb.png", null]) assert.equal(local(p), null); }
+  assert.deepEqual(command("C:\\a b\\c.png", false, "win32"), ["explorer.exe", ['"C:\\a b\\c.png"']]);
+  assert.deepEqual(command("C:\\a\\c.png", true, "win32"), ["explorer.exe", ['/select,"C:\\a\\c.png"']]);
+  for (const p of ["C:\\a\\c.py", "C:\\a\\c.exe", "C:\\a\\c.lnk", "C:\\a\\c.html", "C:\\a\\c"]) assert.match(command(p, false, "win32")[1][0]!, /^\/select,/);
+  assert.deepEqual(command("/a b/c.png", false, "darwin"), ["/usr/bin/open", ["/a b/c.png"]]);
+  assert.deepEqual(command("/a b/c.sh", false, "darwin"), ["/usr/bin/open", ["-R", "/a b/c.sh"]]);
+  assert.deepEqual(command("/tmp/c.py", false, "linux"), ["xdg-open", ["/tmp"]]);
+  const gone = win ? "C:\\없는폴더\\a.png" : "/없는폴더/a.png";
+  assert.equal(await show(gone, true), "gone"); assert.equal(await show(win ? "//s/a.png" : "a.png", false), "refused");
+  assert.equal(await image(win ? "C:\\Windows\\win.ini" : "/etc/hosts", 0), null);
+});
+test("연달아 한 일", () => {
+  const rd = (i: number, p: string) => ({ ...tool(String(i), "Read"), path: `C:\\a\\${p}` });
+  const [it] = toItems([rd(1, "x.md"), rd(2, "y.md"), rd(3, "x.md")]);
+  assert.equal(txt(it!), "읽음: y.md · x.md");
+  const [many] = toItems(Array.from({ length: 33 }, (_, i) => rd(i, `${i}.md`)));
+  assert.equal(many!.parts!.length, 30); assert.equal(many!.more, 3); assert.ok(txt(many!).endsWith("32.md (외 3개)"));
+});
+test("실패, 보낸 글, 영어", () => {
+  const items = toItems([{ ...msg("0", "user", ""), ask: "fix  it", typed: 1 }, { ...tool("1", "Bash", "failed"), command: "ls" }, { ...tool("2", "Read"), path: "C:\\a\\b.md" }, msg("3", "reasoning", "A."), { ...msg("4", "user", ""), ask: "worker report", typed: 0 }, msg("5", "reasoning", "B.")]);
+  assert.deepEqual(items.map((i) => [i.kind, i.turn]), [["ask", false], ["work", false], ["thought", false], ["thought", true]]);
+  assert.equal(items[0]!.text, "fix it"); assert.deepEqual(items[1]!.parts!.map((p) => !!p.bad), [true, false]);
+  assert.equal(joinParts(items[1]!.parts!, 2, strings("fr")), "ls · Read: b.md (+2)");
+});
+test("쏟아진 글에서 남길 줄", () => {
+  const l = (text: string, lead = true, kind = "thought") => ({ kind, text, lead }), s = "x".repeat(40);
+  assert.deepEqual([...keep([l(s), l(s, false), l("ls", true, "work"), l(s), l(s, false)], 120, 40)].sort(), [0, 2, 3, 4]);
+  assert.deepEqual([...keep([l(s), l(s, false), l(s, false), l(s, false)], 120, 40)].sort(), [0, 2, 3]);
+  assert.deepEqual([...keep([l(s), l(s), l(s), l(s)], 80, 40)].sort(), [2, 3]);
+  assert.deepEqual([...keep([l("x".repeat(9000))], 80, 40)], [0]);
+});
+test("긴 명령은 잘라 보내고 표시를 남김", () => {
+  const row = { ...tool("9", "Bash"), command: "echo " + "a".repeat(500) }, [it] = toItems([row]);
+  assert.equal(it!.parts![0]!.text.length, 161); assert.equal(it!.parts![0]!.cut, "9"); assert.equal(workPart(row, "", 20_000).text.length, 505);
+  assert.equal(toItems([{ ...row, command: "ls" }])[0]!.parts![0]!.cut, undefined);
+});
+test("걸린 시간과 기다린 시간", () => {
+  const M = 60_000, T = 1e12, at = (r: object, m: number, done?: number) => ({ ...r, seen: T + m * M, ...(done !== undefined && { done: T + done * M }) }) as any;
+  const u = (id: string) => ({ ...msg(id, "user", ""), ask: id, typed: 1 }), run = (rows: any[]) => { const b = builder(); rows.forEach(b.push); const now = b.now(); return [b.out.map((i) => [i.kind, i.gap ? (i.gap.to - i.gap.from) / M : i.ms === undefined ? null : i.ms / M]), now]; };
+  const rows = [at(u("a"), 0), at({ ...turn("completed"), item_id: "t1" }, 0, 10), at(msg("1", "reasoning", "A."), 1), at({ ...tool("2", "Bash"), command: "ls" }, 5), at({ item_id: "d", kind: "diff" }, 6), at({ ...tool("3", "Bash"), command: "pwd" }, 7), at(msg("4", "reasoning", "B."), 9), at(msg("5", "assistant", "답"), 9.5)];
+  const first = [["ask", null], ["thought", 4], ["work", 4], ["thought", 0.5]];
+  assert.deepEqual(run(rows), [first, { idle: T + 10 * M }]);
+  // 30분 뒤 새 글, 지금은 도구가 도는 중
+  assert.deepEqual(run([...rows, at(u("b"), 40), at({ ...turn("running"), item_id: "t2" }, 40), at(msg("6", "reasoning", "C."), 41), at(tool("7", "Bash", "running"), 42)]), [[...first, ["gap", 30], ["ask", null], ["thought", 1], ["work", null]], { since: T + 42 * M }]);
+  // 답 없이 멈춤을 누른 차례: 생각은 끝날 때까지
+  assert.deepEqual(run([at(turn("interrupted"), 0, 7), at(msg("1", "reasoning", "A."), 1), at(u("b"), 7.2)]), [[["thought", 6], ["ask", null]], {}]);
+  // 도는 중에 보탠 글 앞은 기다린 시간이 아니다
+  assert.deepEqual(run([at(turn("completed"), 0, 20), at(msg("1", "reasoning", "A."), 1), at(u("b"), 8)])[0], [["thought", 7], ["ask", null]]);
+  // 질문을 띄운 동안은 기다린 시간이고 도구 시간이 아니다
+  const q = [at(turn("running"), 0), at(tool("1", "Bash"), 1), at(tool("2", "AskUserQuestion"), 2)];
+  assert.deepEqual(run(q), [[["work", 1]], { idle: T + 2 * M }]);
+  assert.deepEqual(run([...q, at(msg("3", "reasoning", "A."), 17)]), [[["work", 1], ["gap", 15], ["thought", null]], { since: T + 17 * M }]);
+  // 곧바로 답해도 질문 앞뒤의 일은 걸린 시간을 따로 잰다
+  assert.deepEqual(run([...q, at(tool("3", "Bash"), 2.5), at(msg("4", "reasoning", "A."), 4.5)]), [[["work", 1], ["work", 2], ["thought", null]], { since: T + 4.5 * M }]);
+  // 시각이 없으면 아무것도 안 적는다
+  assert.deepEqual(run([msg("1", "reasoning", "A."), tool("2", "Bash"), msg("3", "reasoning", "B.")]), [[["thought", null], ["work", null], ["thought", null]], {}]);
+  assert.equal(toMarkdown({ id: "g", kind: "gap", text: "", turn: false, gap: { from: 0, to: M } }, ko), "");
+  assert.deepEqual([ko.idle(0, 3, 12), strings("en").idle(0, 0, 12), strings("en").idle(2, 4, 9)], ["3시간 12분 대기", "Idle for 12m", "Idle for 2d 4h"]);
+});
+test("오류 정보에는 정해 둔 종류 이름만", () => {
+  const leak = ["secret-report.md", "my-private-chat-text", "accountToken_123secret", "C:\\Users\\kim", "비밀 계획", "plan v2 final"];
+  const errs = [new Error("Failed to parse secret-report.md"), new SyntaxError("Unexpected token my-private-chat-text in JSON"), new ReferenceError("accountToken_123secret is not defined"), Object.assign(new Error("open C:\\Users\\kim\\비밀 계획.md"), { name: "plan v2 final" }), Object.assign(new Error("x"), { code: "rate_limited" }), Object.assign(new Error("x"), { code: "accountToken_123secret" }), "비밀 계획", null, { name: { toString: () => "secret-report.md" } }];
+  const out = errs.map(kind); assert.deepEqual(out, ["Error", "SyntaxError", "ReferenceError", "Error", "Error (rate_limited)", "Error", "Error", "Error", "Error"]);
+  for (const w of leak) assert.ok(!out.join(" ").includes(w), w);
+});

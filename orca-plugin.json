@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "cot-panel",
+  "name": "Thoughts",
+  "version": "1.0.0",
+  "description": "Shows the chain of thought of the chat you are looking at, one sentence at a time, in the right sidebar. Reads Orca's chat history on this computer only and sends nothing.",
+  "author": { "name": "impinethanku" },
+  "repository": "https://github.com/impinethanku/cot-for-orca",
+  "license": "MIT",
+  "cover": { "path": "media/cover.png", "alt": "CoT: while the agent thinks about redesigning the whole page, you step in with: Wait, just the button!" },
+  "engines": { "orca": ">=1.4.300" },
+  "main": "src/worker.ts",
+  "pluginApi": 1,
+  "capabilities": [{ "kind": "workspace:read" }],
+  "contributes": {
+    "panels": [{ "id": "thoughts", "title": "Thoughts", "icon": "lightbulb", "entry": "panel/index.html" }]
+  }
+}
