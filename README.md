@@ -8,7 +8,7 @@ I often watch an agent work and realize I left out something important. Other ti
 
 Orca folds the thinking away once the answer arrives, so I made CoT. It keeps the reasoning your agent shares open next to the chat, so you can catch those moments while they happen. It runs on Windows, Mac and Linux.
 
-In Orca the panel is called **Thoughts**. It shows what the model shares: some models share their reasoning, some share a summary, and some share nothing.
+The panel shows what the model shares: some models share their reasoning, some share a summary, and some share nothing.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/demo-dark.gif">
@@ -133,7 +133,7 @@ You need Orca 1.4.300 or newer. Tested on Windows 11, macOS 15 and Ubuntu 26.04.
 
    On Linux, type `orca-ide` instead of `orca`. There, `orca` is the GNOME screen reader.
 
-3. Click the lightbulb in the right sidebar. The panel is called **Thoughts**.
+3. Click the lightbulb in the right sidebar. The panel is called **CoT**.
 
 **Nothing showing?** Send a message that needs some thinking. If it stays empty, the model may not share any.
 
@@ -153,6 +153,10 @@ orca plugin uninstall <key>
 ```
 
 Found a bug? Open an issue and paste **Copy debug info** from settings. It leaves out chat text, file names and error messages.
+
+## Feedback
+
+If you find a bug or have a suggestion, please leave an [issue](https://github.com/impinethanku/cot-for-orca/issues).
 
 ## License
 

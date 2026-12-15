@@ -3,8 +3,8 @@
   "manifestVersion": 2,
   "execution": "trusted-worker",
   "id": "cot-panel",
-  "name": "Thoughts",
-  "version": "1.0.0",
+  "name": "CoT",
+  "version": "1.0.1",
   "description": "Shows the chain of thought of the chat you are looking at, one sentence at a time, in the right sidebar. Reads Orca's chat history on this computer only and sends nothing.",
   "author": { "name": "impinethanku" },
   "repository": "https://github.com/impinethanku/cot-for-orca",
@@ -15,6 +15,6 @@
   "pluginApi": 1,
   "capabilities": [{ "kind": "workspace:read" }],
   "contributes": {
-    "panels": [{ "id": "thoughts", "title": "Thoughts", "icon": "lightbulb", "entry": "panel/index.html" }]
+    "panels": [{ "id": "thoughts", "title": "CoT", "icon": "lightbulb", "entry": "panel/index.html" }]
   }
 }
