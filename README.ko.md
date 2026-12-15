@@ -6,6 +6,8 @@
 
 <img src="media/cover.png" alt="CoT: 에이전트가 페이지 전체를 새로 디자인하려고 생각하는 걸 보고 '잠깐, 버튼만!' 하고 말하는 모습">
 
+<p align="center"><a href="https://github.com/impinethanku/cot-for-orca/releases"><img src="media/badges/release.svg" alt="release" height="28"></a> <a href="LICENSE"><img src="media/badges/license.svg" alt="license" height="28"></a> <a href="https://orca.dev/download"><img src="media/badges/orca.svg" alt="Orca version" height="28"></a> <a href="#%EC%84%A4%EC%B9%98"><img src="media/badges/platforms.svg" alt="platforms" height="28"></a></p>
+
 에이전트가 일하는 걸 지켜보다가, 중요한 말을 빼먹었다는 걸 그제야 깨달을 때가 많습니다. 엉뚱한 쪽으로 가는 게 보일 때도 있고요.
 
 Orca는 답이 나오면 생각을 접어 버립니다. 그래서 CoT를 만들었습니다. 채팅 옆에 생각을 계속 펼쳐 두니, 그런 순간에 바로 끼어들 수 있습니다. Windows, Mac, Linux에서 쓸 수 있습니다.
@@ -191,5 +193,3 @@ orca plugin uninstall <key>
 ## 라이선스
 
 MIT. © 2026 impinethanku.
-
-<p align="center"><a href="https://github.com/impinethanku/cot-for-orca/releases"><img src="media/badges/release.svg" alt="release" height="28"></a> <a href="LICENSE"><img src="media/badges/license.svg" alt="license" height="28"></a> <a href="https://orca.dev/download"><img src="media/badges/orca.svg" alt="Orca version" height="28"></a> <a href="#%EC%84%A4%EC%B9%98"><img src="media/badges/platforms.svg" alt="platforms" height="28"></a></p>

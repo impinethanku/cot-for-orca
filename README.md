@@ -6,6 +6,8 @@
 
 <img src="media/cover.png" alt="CoT: while the agent thinks about redesigning the whole page, you step in with: Wait, just the button!">
 
+<p align="center"><a href="https://github.com/impinethanku/cot-for-orca/releases"><img src="media/badges/release.svg" alt="release" height="28"></a> <a href="LICENSE"><img src="media/badges/license.svg" alt="license" height="28"></a> <a href="https://orca.dev/download"><img src="media/badges/orca.svg" alt="Orca version" height="28"></a> <a href="#install"><img src="media/badges/platforms.svg" alt="platforms" height="28"></a></p>
+
 I often watch an agent work and realize I left out something important. Other times I can see it heading the wrong way.
 
 Orca folds the thinking away once the answer arrives, so I made CoT. It keeps the reasoning your agent shares open next to the chat, so you can catch those moments while they happen. It runs on Windows, Mac and Linux.
@@ -165,5 +167,3 @@ If you find a bug or have a suggestion, please leave an [issue](https://github.c
 ## License
 
 MIT. © 2026 impinethanku.
-
-<p align="center"><a href="https://github.com/impinethanku/cot-for-orca/releases"><img src="media/badges/release.svg" alt="release" height="28"></a> <a href="LICENSE"><img src="media/badges/license.svg" alt="license" height="28"></a> <a href="https://orca.dev/download"><img src="media/badges/orca.svg" alt="Orca version" height="28"></a> <a href="#install"><img src="media/badges/platforms.svg" alt="platforms" height="28"></a></p>
