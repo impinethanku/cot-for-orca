@@ -188,10 +188,13 @@ function refitIn(box: Element) {
 /** 쏟아진 글을 줄인 묶음. shown은 남긴 줄, last 뒤에 "외 N문장"을 붙인다. */
 type Fold = { shown: Set<string>; last: string; count: number; long?: boolean };
 const folds = new Map<string, Fold>();
+/** 이 채팅에서 접힌 글을 한 번이라도 펼쳤는지. 펼쳤으면 그 뒤로 들어오는 글은 접지 않는다. */
+let unfolded = false;
 function unfolder(f: Fold): HTMLElement {
   const b = document.createElement("button"); b.className = "unfold"; b.textContent = f.count ? t.unfold(f.count) : t.unfoldLong;
   b.addEventListener("click", () => {
     const at = b.getBoundingClientRect().top;
+    unfolded = true;
     for (const [k, v] of folds) if (v === f) folds.delete(k);
     list.querySelectorAll<HTMLElement>(".skip, .clip").forEach((e) => { if (!folds.has(e.dataset.key!)) e.classList.remove("skip", "clip"); });
     // 펼치면 읽기 시작할 첫 줄이 보이게 하고 따라가기를 멈춘다.
@@ -327,7 +330,7 @@ function play() {
   list.querySelector(".cursor")?.remove(); waiting.remove(); list.querySelector(".empty")?.remove();
   // 한꺼번에 많이 밀리면 마지막 세 줄만 남기고 나머지는 움직임 없이 한 번에 붙인다.
   const wait = lines.slice(drawn), { chars, perLine } = half(wait.filter((l) => l.kind === "thought").map((l) => l.text).join(" ").slice(0, 400));
-  const flood = set.brief && follow && wait.reduce((n, l) => n + (l.kind === "thought" ? l.text.length : 0), 0) > chars;
+  const flood = set.brief && !unfolded && follow &&wait.reduce((n, l) => n + (l.kind === "thought" ? l.text.length : 0), 0) > chars;
   if (flood) {
     const kept = keep(wait, chars, perLine), count = wait.length - kept.size;
     const f: Fold = { shown: new Set([...kept].map((i) => wait[i]!.key)), last: wait[wait.length - 1]!.key, count };
@@ -354,7 +357,7 @@ function take(next: Chat | null) {
   chat = next; lines = next ? toLines(next.items) : [];
   if (!same || (follow && limit === PAGE)) lines = lines.slice(-KEEP);
   $("bot").textContent = next?.bot ?? ""; $("title").textContent = next?.title ?? "";
-  if (!same) { home = null; follow = true; now.hidden = true; limit = PAGE; loadingOlder = false; gen++; unmark(); folds.clear(); whole.clear(); opened.clear(); shots.clear(); hidePeek(); copy.remove(); folder.remove(); forget(); shut(); redraw(); return toBottom(false); }
+  if (!same) { home = null; follow = true; now.hidden = true; limit = PAGE; loadingOlder = false; gen++; unmark(); folds.clear(); unfolded = false; whole.clear(); opened.clear(); shots.clear(); hidePeek(); copy.remove(); folder.remove(); forget(); shut(); redraw(); return toBottom(false); }
   if (next?.rev.endsWith(`:${limit}`)) loadingOlder = false;
   // 앞쪽에 지난 생각이 더 붙었으면 읽던 자리를 그대로 둔다.
   if (old.length && lines.findIndex((l) => l.key === old[0]!.key) > 0) { const gap = view.scrollHeight - view.scrollTop; redraw(); view.scrollTop = view.scrollHeight - gap; return; }
@@ -684,7 +687,7 @@ list.addEventListener("click", async (e) => {
     return;
   }
   const cut = (e.target as Element).closest<HTMLElement>(".clip");
-  if (cut && !(e.target as Element).closest("button") && cut.scrollHeight > cut.clientHeight + 2) { cut.classList.remove("clip"); folds.delete(cut.dataset.key!); if (copy.parentElement === cut) dock(cut); return; }
+  if (cut && !(e.target as Element).closest("button") && cut.scrollHeight > cut.clientHeight + 2) { cut.classList.remove("clip"); folds.delete(cut.dataset.key!); unfolded = true; if (copy.parentElement === cut) dock(cut); return; }
   const b = (e.target as Element).closest<HTMLElement>(".file, .folder"), path = fileOf(b);
   if (!b || !path) return;
   const r = await orca.plugin.request("open", { ...of(), path, folder: b === folder }).catch((x) => { report(x); return "refused"; });
