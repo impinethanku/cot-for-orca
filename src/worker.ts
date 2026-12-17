@@ -10,7 +10,7 @@ import { strings } from "./strings.ts";
 import { full, read, revision, type Texts } from "./thoughts.ts";
 
 /** orca-plugin.json의 version과 같게 둔다(시험이 확인). */
-const VERSION = "1.0.2";
+const VERSION = "1.0.3";
 /** keep: /clear 앞의 생각도 보인다(설정). */
 type Ask = { id?: string; rev?: string; limit?: number; keep?: boolean };
 /** 패널에 마지막으로 보낸 채팅. 펼치기, 복사, 미리보기, 열기는 여기 있는 채팅과 파일만 받는다. */
