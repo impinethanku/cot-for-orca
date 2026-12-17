@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.3
 
 - Once you open folded text, new text in that chat is no longer folded.
 
