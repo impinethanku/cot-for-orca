@@ -45,11 +45,12 @@ p[data-key] { position: relative; }
 html.dark .work { color: #86efac; }
 .work b { font-weight: inherit; }
 .work .bad { color: var(--orca-destructive); }
-/* 내가 보낸 글: 채팅처럼 오른쪽 말풍선 한 줄, 누르면 전체. 복사 아이콘은 말풍선 왼쪽 */
+/* 내가 보낸 글: 채팅처럼 오른쪽 말풍선 세 줄까지, 넘으면 누르면 전체. 연달아 보낸 글은 붙여 둔다. 위아래 여백을 테두리로 두어 넷째 줄이 여백에 비치지 않게 한다. 복사 아이콘은 말풍선 왼쪽 */
 .ask { display: flex; justify-content: flex-end; align-items: flex-end; margin: 22px 0 8px; font-size: calc(13px * var(--size)); line-height: 1.5; }
-.ask span { max-width: 88%; padding: 5px 12px; border-radius: 14px; background: var(--orca-secondary); color: var(--orca-secondary-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask + .ask { margin-top: 0; }
+.ask span { max-width: 88%; padding: 0 7px; border: 5px solid transparent; border-radius: 14px; background: var(--orca-secondary); color: var(--orca-secondary-foreground); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; text-align: left; }
 .ask.can span { cursor: pointer; }
-.ask.open span { white-space: pre-wrap; text-align: left; }
+.ask.open span { display: block; -webkit-line-clamp: none; white-space: pre-wrap; }
 .ask span:focus-visible { outline: 2px solid var(--orca-ring); outline-offset: 1px; }
 .ask .copy { position: static; flex: none; margin: 0 4px 0 0; }
 .skip { display: none; }

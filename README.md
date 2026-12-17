@@ -31,6 +31,7 @@ The panel shows what the model shares: some models share their reasoning, some s
 - Three dots mean the agent is still going. A blinking `_` means the answer is finished.
 - Time is counted from 5 seconds up. Time spent waiting for you to answer a question counts as waiting, not thinking.
 - `(+3)` means three more things were done than fit on the line.
+- Your messages show up to three lines. Click a longer one to read all of it.
 - Images you attached can be previewed from your message.
 - A long line separates work started by another agent or an automation.
 - Lines hold still while your mouse is on an icon, so you don't click the wrong one.

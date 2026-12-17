@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "cot-panel",
   "name": "CoT",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Shows the chain of thought of the chat you are looking at, one sentence at a time, in the right sidebar. Reads Orca's chat history on this computer only and sends nothing.",
   "author": { "name": "impinethanku" },
   "repository": "https://github.com/impinethanku/cot-for-orca",
