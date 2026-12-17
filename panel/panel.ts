@@ -163,9 +163,11 @@ function bubble(p: HTMLElement, l: Line) {
   s.replaceChildren(...brief((open && whole.get(l.key)) || l.text).split(/(\[Image #\d+\])/).map((x) => { const part = l.parts.find((q) => q.text === x && q.file); return part ? nameOf(part) : x; }));
   s.title = open ? "" : l.text;
 }
+/** 말풍선이 세 줄에서 잘렸는지. */
+const folded = (s: HTMLElement) => s.scrollHeight > s.clientHeight + 1;
 function flip(p: HTMLElement, l: Line) {
   const s = p.querySelector("span")!;
-  if (!opened.has(l.key) && !l.cut && s.scrollWidth <= s.clientWidth) return;
+  if (!opened.has(l.key) && !l.cut && !folded(s)) return;
   if (!opened.delete(l.key)) opened.add(l.key);
   const draw = () => { const top = view.scrollTop; bubble(p, l); view.scrollTop = top; if (view.scrollHeight - view.clientHeight - top > 24) { follow = false; now.hidden = false; } };
   draw();
@@ -600,7 +602,7 @@ list.addEventListener("pointerover", (e) => {
   const mine = p?.classList.contains("ask") ? lines.find((l) => l.key === p.dataset.key) : undefined;
   if (p && mine) {
     const s = p.querySelector("span")!;
-    p.classList.toggle("can", opened.has(mine.key) || !!mine.cut || s.scrollWidth > s.clientWidth);
+    p.classList.toggle("can", opened.has(mine.key) || !!mine.cut || folded(s));
     if (mine.cut) void load([mine.key]).catch(report);
     if (set.copy && !p.contains(copy)) { face(false); p.prepend(copy); }
     copy.style.translate = folder.style.translate = "";
