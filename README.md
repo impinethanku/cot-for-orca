@@ -46,6 +46,7 @@ The panel shows what the model shares: some models share their reasoning, some s
 - The line uses your Orca theme's highlight color.
 - New text fades in without pushing what you're reading around.
 - Once you open folded text, new text in that chat stays open too.
+- While you select text to copy, new text waits so the panel stays still. Click anywhere to let it continue.
 
 ## Check the files
 

@@ -228,7 +228,10 @@ function element(l: Line, animate: boolean): HTMLElement {
   return p;
 }
 
-const toBottom = (smooth: boolean) => view.scrollTo({ top: view.scrollHeight, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
+// 글을 끌어 고르는 동안과 고른 글이 남아 있는 동안에는 새 줄을 붙이지 않고 화면도 움직이지 않는다. 다른 곳을 눌러 고르기가 풀리면 밀린 줄을 잇는다.
+let pressing = false;
+const holding = () => { if (pressing) return true; const s = getSelection(); return !!s && !s.isCollapsed && s.rangeCount > 0 && s.getRangeAt(0).intersectsNode(list); };
+const toBottom = (smooth: boolean) => holding() || view.scrollTo({ top: view.scrollHeight, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
 
 /** 지금 생각만 또렷하게. 답변이 끝나면 전부 흐려지고 `_`가 깜빡인다. */
 function mark() {
@@ -327,7 +330,7 @@ function appear(added: HTMLElement[]) {
 function play() {
   timer = undefined;
   // 복사 아이콘을 누르려는 동안에는 줄이 밀리지 않게 잠깐 기다린다.
-  if (list.querySelector(".copy:hover, .file:hover, .folder:hover")) { timer = setTimeout(play, 300); return; }
+  if (holding() || list.querySelector(".copy:hover, .file:hover, .folder:hover")) { timer = setTimeout(play, 300); return; }
   if (drawn >= lines.length) return mark();
   list.querySelector(".cursor")?.remove(); waiting.remove(); list.querySelector(".empty")?.remove();
   // 한꺼번에 많이 밀리면 마지막 세 줄만 남기고 나머지는 움직임 없이 한 번에 붙인다.
@@ -356,10 +359,12 @@ function play() {
 
 function take(next: Chat | null) {
   const same = chat?.id === next?.id && chat?.epoch === next?.epoch && chat?.floor === next?.floor, old = lines;
+  // 고르는 중이면 같은 채팅의 새 기록은 손대지 않는다. chat.rev가 그대로라 다음 확인에서 다시 받는다.
+  if (same && holding()) return;
   chat = next; lines = next ? toLines(next.items) : [];
   if (!same || (follow && limit === PAGE)) lines = lines.slice(-KEEP);
   $("bot").textContent = next?.bot ?? ""; $("title").textContent = next?.title ?? "";
-  if (!same) { home = null; follow = true; now.hidden = true; limit = PAGE; loadingOlder = false; gen++; unmark(); folds.clear(); unfolded = false; whole.clear(); opened.clear(); shots.clear(); hidePeek(); copy.remove(); folder.remove(); forget(); shut(); redraw(); return toBottom(false); }
+  if (!same) { getSelection()?.removeAllRanges(); pressing = false; home = null; follow = true; now.hidden = true; limit = PAGE; loadingOlder = false; gen++; unmark(); folds.clear(); unfolded = false; whole.clear(); opened.clear(); shots.clear(); hidePeek(); copy.remove(); folder.remove(); forget(); shut(); redraw(); return toBottom(false); }
   if (next?.rev.endsWith(`:${limit}`)) loadingOlder = false;
   // 앞쪽에 지난 생각이 더 붙었으면 읽던 자리를 그대로 둔다.
   if (old.length && lines.findIndex((l) => l.key === old[0]!.key) > 0) { const gap = view.scrollHeight - view.scrollTop; redraw(); view.scrollTop = view.scrollHeight - gap; return; }
@@ -400,7 +405,7 @@ function fail(on: boolean) {
 let rest = 0, again = false, eager = 0;
 async function poll(calm = false) {
   if (busy) { again ||= !calm; return; }
-  if (document.hidden || (calm && performance.now() < rest)) return;
+  if (document.hidden || (calm && (performance.now() < rest || holding()))) return;
   const start = performance.now();
   busy = true;
   try {
@@ -440,9 +445,12 @@ document.addEventListener("wheel", (e) => {
   if (size !== set.size) { set.size = size; apply(); }
 }, { passive: false });
 view.addEventListener("pointerdown", () => { hand(Infinity); addEventListener("pointerup", () => hand(), { once: true }); });
+list.addEventListener("pointerdown", (e) => { if (e.button === 0) pressing = true; });
+for (const e of ["pointerup", "pointercancel", "blur"]) addEventListener(e, () => { pressing = false; });
+addEventListener("pointermove", (e) => { if (!e.buttons) pressing = false; }); // 창 밖에서 뗐을 때
 view.addEventListener("touchmove", () => hand(), { passive: true });
 view.addEventListener("keydown", (e) => { if (["ArrowUp", "PageUp", "Home"].includes(e.key)) hand(); });
-now.addEventListener("click", () => { home = null; halt(); if (limit !== PAGE) { limit = PAGE; void poll(); } follow = true; now.hidden = true; toBottom(true); });
+now.addEventListener("click", () => { getSelection()?.removeAllRanges(); home = null; halt(); if (limit !== PAGE) { limit = PAGE; void poll(); } follow = true; now.hidden = true; toBottom(true); });
 new ResizeObserver(() => { refit(); if (follow) toBottom(false); }).observe(view);
 new ResizeObserver(() => { if (fresh.size) pin(); }).observe(list); // 펼치고 접거나 글씨를 바꿔 높이가 달라질 때
 document.addEventListener("visibilitychange", () => void poll());
