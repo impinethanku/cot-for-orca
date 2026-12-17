@@ -230,7 +230,7 @@ function element(l: Line, animate: boolean): HTMLElement {
 
 // 글을 끌어 고르는 동안과 고른 글이 남아 있는 동안에는 새 줄을 붙이지 않고 화면도 움직이지 않는다. 다른 곳을 눌러 고르기가 풀리면 밀린 줄을 잇는다.
 let pressing = false;
-const holding = () => { if (pressing) return true; const s = getSelection(); return !!s && !s.isCollapsed && list.contains(s.anchorNode); };
+const holding = () => { if (pressing) return true; const s = getSelection(); return !!s && !s.isCollapsed && s.rangeCount > 0 && s.getRangeAt(0).intersectsNode(list); };
 const toBottom = (smooth: boolean) => holding() || view.scrollTo({ top: view.scrollHeight, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
 
 /** 지금 생각만 또렷하게. 답변이 끝나면 전부 흐려지고 `_`가 깜빡인다. */
@@ -359,10 +359,12 @@ function play() {
 
 function take(next: Chat | null) {
   const same = chat?.id === next?.id && chat?.epoch === next?.epoch && chat?.floor === next?.floor, old = lines;
+  // 고르는 중이면 같은 채팅의 새 기록은 손대지 않는다. chat.rev가 그대로라 다음 확인에서 다시 받는다.
+  if (same && holding()) return;
   chat = next; lines = next ? toLines(next.items) : [];
   if (!same || (follow && limit === PAGE)) lines = lines.slice(-KEEP);
   $("bot").textContent = next?.bot ?? ""; $("title").textContent = next?.title ?? "";
-  if (!same) { home = null; follow = true; now.hidden = true; limit = PAGE; loadingOlder = false; gen++; unmark(); folds.clear(); unfolded = false; whole.clear(); opened.clear(); shots.clear(); hidePeek(); copy.remove(); folder.remove(); forget(); shut(); redraw(); return toBottom(false); }
+  if (!same) { getSelection()?.removeAllRanges(); pressing = false; home = null; follow = true; now.hidden = true; limit = PAGE; loadingOlder = false; gen++; unmark(); folds.clear(); unfolded = false; whole.clear(); opened.clear(); shots.clear(); hidePeek(); copy.remove(); folder.remove(); forget(); shut(); redraw(); return toBottom(false); }
   if (next?.rev.endsWith(`:${limit}`)) loadingOlder = false;
   // 앞쪽에 지난 생각이 더 붙었으면 읽던 자리를 그대로 둔다.
   if (old.length && lines.findIndex((l) => l.key === old[0]!.key) > 0) { const gap = view.scrollHeight - view.scrollTop; redraw(); view.scrollTop = view.scrollHeight - gap; return; }
@@ -445,6 +447,7 @@ document.addEventListener("wheel", (e) => {
 view.addEventListener("pointerdown", () => { hand(Infinity); addEventListener("pointerup", () => hand(), { once: true }); });
 list.addEventListener("pointerdown", (e) => { if (e.button === 0) pressing = true; });
 for (const e of ["pointerup", "pointercancel", "blur"]) addEventListener(e, () => { pressing = false; });
+addEventListener("pointermove", (e) => { if (!e.buttons) pressing = false; }); // 창 밖에서 뗐을 때
 view.addEventListener("touchmove", () => hand(), { passive: true });
 view.addEventListener("keydown", (e) => { if (["ArrowUp", "PageUp", "Home"].includes(e.key)) hand(); });
 now.addEventListener("click", () => { getSelection()?.removeAllRanges(); home = null; halt(); if (limit !== PAGE) { limit = PAGE; void poll(); } follow = true; now.hidden = true; toBottom(true); });
