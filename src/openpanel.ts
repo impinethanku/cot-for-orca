@@ -54,39 +54,26 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /**
  * The key of the copy whose button was clicked, never another copy's.
- * Orca installs a marketplace copy in a folder named after its key ("<publisher>.cot-panel");
- * any other folder is a development copy ("local.cot-panel"). Two development copies at once are refused.
+ * Orca installs a marketplace copy at <user data>/plugins/<key>/<content hash>/, its folder named after its key;
+ * any other folder is a development copy ("local.cot-panel"). If it cannot tell, it returns null.
  */
 export function ownKey(plugins: Listed[], root = ROOT, id = "cot-panel", panel = "thoughts"): string | null {
   const mine = plugins.filter((p) => p.pluginKey?.endsWith(`.${id}`) && (p.panels ?? []).some((x) => x.id === panel));
   const on = (p: Listed) => p.status === "running" || p.status === "idle";
-  const parts = root.split(/[\\/]/);
-  const installed = mine.find((p) => !p.isDev && parts.includes(p.pluginKey!));
-  if (installed) return on(installed) ? installed.pluginKey! : null;
+  const parts = root.split(/[\\/]/).filter(Boolean);
+  const [plugins_, key] = parts.slice(-3, -1);
+  if (plugins_ === "plugins" && key?.endsWith(`.${id}`)) {
+    const installed = mine.find((p) => !p.isDev && p.pluginKey === key);
+    return installed && on(installed) ? key : null;
+  }
   const dev = mine.filter((p) => p.isDev && on(p));
   return dev.length === 1 ? dev[0].pluginKey! : null;
 }
 
-let known: string | null = null;
-
-async function lookUp(): Promise<string> {
+/** Shows the CoT panel in the right sidebar, opening the sidebar if it is closed. The key is looked up on every click. */
+export async function openPanel(): Promise<void> {
   const list = (await orca(["plugin", "list"])).plugins as Listed[] | undefined;
   const key = ownKey(list ?? []);
   if (!key) throw new Error(`Orca does not list this copy of CoT (${ROOT.split(sep).slice(-2).join(sep)}) as enabled, or lists more than one development copy.`);
-  return key;
-}
-
-/** Shows the CoT panel in the right sidebar, opening the sidebar if it is closed. */
-export async function openPanel(): Promise<void> {
-  const cached = known;
-  known = cached ?? (await lookUp());
-  try {
-    await orca(["plugin", "open", known, "--panel", "thoughts"]);
-  } catch (error) {
-    known = null;
-    if (!cached) throw error;
-    // The remembered key can go stale (the other copy was turned on or off); look it up once more now.
-    known = await lookUp();
-    await orca(["plugin", "open", known, "--panel", "thoughts"]);
-  }
+  await orca(["plugin", "open", key, "--panel", "thoughts"]);
 }

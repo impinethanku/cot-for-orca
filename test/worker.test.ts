@@ -246,7 +246,7 @@ test("표시줄 버튼은 누른 그 판의 키만 고름", async () => {
   const { ownKey } = await import("../src/openpanel.ts");
   const p = (pluginKey: string, status: string, isDev: boolean, panel = "thoughts") => ({ pluginKey, status, isDev, panels: [{ id: panel }] });
   const market = p("impinethanku.cot-panel", "running", false), dev = p("local.cot-panel", "running", true);
-  const inMarket = "C:\\Users\\a\\AppData\\Roaming\\orca\\plugins\\impinethanku.cot-panel", inDev = "/home/a/code/cot-for-orca";
+  const inMarket = "C:\\Users\\a\\AppData\\Roaming\\orca\\plugins\\impinethanku.cot-panel\\0a1b2c", inDev = "/home/a/code/cot-for-orca";
   for (const list of [[market, dev], [dev, market]]) {
     assert.equal(ownKey(list, inMarket), "impinethanku.cot-panel");
     assert.equal(ownKey(list, inDev), "local.cot-panel");
@@ -254,5 +254,7 @@ test("표시줄 버튼은 누른 그 판의 키만 고름", async () => {
   assert.equal(ownKey([market], inDev), null);
   assert.equal(ownKey([dev, p("local2.cot-panel", "idle", true)], inDev), null);
   assert.equal(ownKey([p("impinethanku.cot-panel", "disabled", false), dev], inMarket), null);
-  assert.equal(ownKey([p("x.cot-panel", "running", false, "other")], "/p/x.cot-panel"), null);
+  assert.equal(ownKey([p("x.cot-panel", "running", false, "other")], "/p/plugins/x.cot-panel/h"), null);
+  assert.equal(ownKey([dev], inMarket), null);
+  assert.equal(ownKey([market, dev], "/home/a/impinethanku.cot-panel/cot"), "local.cot-panel");
 });
