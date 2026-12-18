@@ -27,6 +27,29 @@ Orca는 답이 나오면 생각을 접어 버립니다. 그래서 CoT를 만들�
 
 그림은 영어 화면입니다.
 
+## 에이전트별 생각 표시
+
+Orca 채팅 기록으로 확인한 결과입니다.
+
+### 생각이 보임
+
+| 에이전트 | 모델 |
+|---|---|
+| claude | Claude Opus 5.5, Claude Sonnet 5.5, Claude Fable 5.2, Claude Haiku 5.5 |
+| opencode | DeepSeek V4.1 Flash, DeepSeek V4 Pro, Local Qwen (LM Studio) |
+| pi | Local Qwen4 |
+| gemini | Gemini 3.5 Flash Lite |
+
+### 생각이 안 보임
+
+| 에이전트 | 모델 |
+|---|---|
+| codex | GPT-6.2 Sol, GPT-6.2 Astra, GPT-6 Luna |
+| opencode | Claude (Sonnet 5.5, Opus 5.5), GPT-6 Luna |
+
+아직 확인하지 않은 에이전트: grok, opencode2, omp, copilot, cursor, kimi, kiro, antigravity, hermes, goose, aug, kilo, mimo-code, droid, qwen-code, cline, devin, codebuddy, dsh, qoder-cn.
+이 중 하나를 쓰신다면 생각이 보이는지 [이슈](https://github.com/impinethanku/cot-for-orca/issues)로 알려 주세요.
+
 ## 생각 따라가기
 
 <picture>
@@ -190,29 +213,6 @@ orca plugin uninstall <key>
 `<key>`에는 먼저 `orca plugin list`로 확인한 플러그인 키를 넣습니다. CoT의 키는 `impinethanku.cot-panel`입니다.
 
 버그를 찾으셨나요? 설정의 **오류 정보 복사**를 눌러 이슈에 붙여 주세요.
-
-## 에이전트별 생각 표시
-
-Orca 채팅 기록으로 확인한 결과입니다.
-
-### 생각이 보임
-
-| 에이전트 | 모델 |
-|---|---|
-| claude | Claude Opus 5.5, Claude Sonnet 5.5, Claude Fable 5.2, Claude Haiku 5.5 |
-| opencode | DeepSeek V4.1 Flash, DeepSeek V4 Pro, Local Qwen (LM Studio) |
-| pi | Local Qwen4 |
-| gemini | Gemini 3.5 Flash Lite |
-
-### 생각이 안 보임
-
-| 에이전트 | 모델 |
-|---|---|
-| codex | GPT-6.2 Sol, GPT-6.2 Astra, GPT-6 Luna |
-| opencode | Claude (Sonnet 5.5, Opus 5.5), GPT-6 Luna |
-
-아직 확인하지 않은 에이전트: grok, opencode2, omp, copilot, cursor, kimi, kiro, antigravity, hermes, goose, aug, kilo, mimo-code, droid, qwen-code, cline, devin, codebuddy, dsh, qoder-cn.
-이 중 하나를 쓰신다면 생각이 보이는지 [이슈](https://github.com/impinethanku/cot-for-orca/issues)로 알려 주세요.
 
 ## 의견
 

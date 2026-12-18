@@ -23,6 +23,29 @@ The panel shows what the model shares: some models share their reasoning, some s
   <img src="media/demo-light.gif" alt="Thoughts appear one sentence at a time, with the files and commands between them. A burst of new text is marked with a line.">
 </picture>
 
+## Agents and models
+
+Checked against Orca's chat records.
+
+### Shown
+
+| Agent | Models |
+|---|---|
+| claude | Claude Opus 5.5, Claude Sonnet 5.5, Claude Fable 5.2, Claude Haiku 5.5 |
+| opencode | DeepSeek V4.1 Flash, DeepSeek V4 Pro, Local Qwen (LM Studio) |
+| pi | Local Qwen4 |
+| gemini | Gemini 3.5 Flash Lite |
+
+### Not shown
+
+| Agent | Models |
+|---|---|
+| codex | GPT-6.2 Sol, GPT-6.2 Astra, GPT-6 Luna |
+| opencode | Claude (Sonnet 5.5, Opus 5.5), GPT-6 Luna |
+
+Not checked yet: grok, opencode2, omp, copilot, cursor, kimi, kiro, antigravity, hermes, goose, aug, kilo, mimo-code, droid, qwen-code, cline, devin, codebuddy, dsh, qoder-cn.
+If you use one of these, please tell us in an [issue](https://github.com/impinethanku/cot-for-orca/issues) whether its thoughts show.
+
 ## Follow along
 
 <picture>
@@ -166,29 +189,6 @@ orca plugin uninstall <key>
 Replace `<key>` with the plugin key shown by `orca plugin list`. For CoT, the key is `impinethanku.cot-panel`.
 
 Found a bug? Open an issue and paste **Copy debug info** from settings. It leaves out chat text, file names and error messages.
-
-## Agents and models
-
-Checked against Orca's chat records.
-
-### Shown
-
-| Agent | Models |
-|---|---|
-| claude | Claude Opus 5.5, Claude Sonnet 5.5, Claude Fable 5.2, Claude Haiku 5.5 |
-| opencode | DeepSeek V4.1 Flash, DeepSeek V4 Pro, Local Qwen (LM Studio) |
-| pi | Local Qwen4 |
-| gemini | Gemini 3.5 Flash Lite |
-
-### Not shown
-
-| Agent | Models |
-|---|---|
-| codex | GPT-6.2 Sol, GPT-6.2 Astra, GPT-6 Luna |
-| opencode | Claude (Sonnet 5.5, Opus 5.5), GPT-6 Luna |
-
-Not checked yet: grok, opencode2, omp, copilot, cursor, kimi, kiro, antigravity, hermes, goose, aug, kilo, mimo-code, droid, qwen-code, cline, devin, codebuddy, dsh, qoder-cn.
-If you use one of these, please tell us in an [issue](https://github.com/impinethanku/cot-for-orca/issues) whether its thoughts show.
 
 ## Feedback
 
