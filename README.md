@@ -6,6 +6,8 @@
 
 **TL;DR:** CoT keeps your agent's thoughts open beside the chat so you can step in before it goes the wrong way. It shows the reasoning Orca folds away once the answer arrives. Works on Windows, Mac and Linux.
 
+**Codex (GPT) shows no thoughts.** Orca doesn't keep Codex's reasoning, so the panel shows only what it did, such as files and commands.
+
 <img src="media/cover.png" alt="CoT: while the agent thinks about redesigning the whole page, you step in with: Wait, just the button!">
 
 https://github.com/user-attachments/assets/46c4a86b-df6f-4ce4-8e40-97336bc08051

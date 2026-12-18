@@ -6,6 +6,8 @@
 
 **TL;DR:** CoT는 에이전트가 공개한 생각을 채팅 옆에 계속 펼쳐 둡니다. 답이 나오면 Orca가 접어 버리는 생각을 그대로 볼 수 있어, 일이 잘못된 방향으로 갈 때 바로 끼어들 수 있습니다. Windows, Mac, Linux에서 됩니다.
 
+**Codex(GPT)는 생각이 보이지 않습니다.** Orca가 Codex의 생각을 남기지 않아서, 패널에는 파일이나 명령처럼 한 일만 보입니다.
+
 <img src="media/cover.png" alt="CoT: 에이전트가 페이지 전체를 새로 디자인하려고 생각하는 걸 보고 '잠깐, 버튼만!' 하고 말하는 모습">
 
 https://github.com/user-attachments/assets/46c4a86b-df6f-4ce4-8e40-97336bc08051
