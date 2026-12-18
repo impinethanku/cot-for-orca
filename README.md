@@ -167,7 +167,7 @@ You need Orca 1.4.300 or newer. Tested on Windows 11, macOS 15 and Ubuntu 26.04.
 
    On Linux, type `orca-ide` instead of `orca`. There, `orca` is the GNOME screen reader.
 
-3. Click the lightbulb in the right sidebar. The panel is called **CoT**.
+3. Click **CoT** in the status bar at the bottom, or the lightbulb in the right sidebar. The panel is called **CoT**.
 
 **Nothing showing?** Send a message that needs some thinking. If it stays empty, the model may not share any.
 
