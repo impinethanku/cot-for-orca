@@ -6,7 +6,7 @@
 
 **TL;DR:** CoT는 에이전트가 공개한 생각을 채팅 옆에 계속 펼쳐 둡니다. 답이 나오면 Orca가 접어 버리는 생각을 그대로 볼 수 있어, 일이 잘못된 방향으로 갈 때 바로 끼어들 수 있습니다. Windows, Mac, Linux에서 됩니다.
 
-**Codex(GPT)는 생각이 보이지 않습니다.** Orca가 Codex의 생각을 남기지 않아서, 패널에는 파일이나 명령처럼 한 일만 보입니다.
+**생각을 공개하지 않는 모델도 있습니다.** GPT 모델과 OpenCode로 돌린 Claude가 그렇습니다. 이때 패널에는 파일이나 명령처럼 한 일만 보입니다. [에이전트별 생각 표시](#에이전트별-생각-표시)를 참고하세요.
 
 <img src="media/cover.png" alt="CoT: 에이전트가 페이지 전체를 새로 디자인하려고 생각하는 걸 보고 '잠깐, 버튼만!' 하고 말하는 모습">
 
@@ -190,6 +190,29 @@ orca plugin uninstall <key>
 `<key>`에는 먼저 `orca plugin list`로 확인한 플러그인 키를 넣습니다. CoT의 키는 `impinethanku.cot-panel`입니다.
 
 버그를 찾으셨나요? 설정의 **오류 정보 복사**를 눌러 이슈에 붙여 주세요.
+
+## 에이전트별 생각 표시
+
+Orca 채팅 기록으로 확인한 결과입니다.
+
+### 생각이 보임
+
+| 에이전트 | 모델 |
+|---|---|
+| claude | Claude Opus 5.5, Claude Sonnet 5.5, Claude Fable 5.2, Claude Haiku 5.5 |
+| opencode | DeepSeek V4.1 Flash, DeepSeek V4 Pro, Local Qwen (LM Studio) |
+| pi | Local Qwen4 |
+| gemini | Gemini 3.5 Flash Lite |
+
+### 생각이 안 보임
+
+| 에이전트 | 모델 |
+|---|---|
+| codex | GPT-6.2 Sol, GPT-6.2 Astra, GPT-6 Luna |
+| opencode | Claude (Sonnet 5.5, Opus 5.5), GPT-6 Luna |
+
+아직 확인하지 않은 에이전트: grok, opencode2, omp, copilot, cursor, kimi, kiro, antigravity, hermes, goose, aug, kilo, mimo-code, droid, qwen-code, cline, devin, codebuddy, dsh, qoder-cn.
+이 중 하나를 쓰신다면 생각이 보이는지 [이슈](https://github.com/impinethanku/cot-for-orca/issues)로 알려 주세요.
 
 ## 의견
 

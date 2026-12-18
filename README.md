@@ -6,7 +6,7 @@
 
 **TL;DR:** CoT keeps your agent's thoughts open beside the chat so you can step in before it goes the wrong way. It shows the reasoning Orca folds away once the answer arrives. Works on Windows, Mac and Linux.
 
-**Codex (GPT) shows no thoughts.** Orca doesn't keep Codex's reasoning, so the panel shows only what it did, such as files and commands.
+**Some models don't share their thoughts**, such as GPT models and Claude run through OpenCode. For those, the panel shows only what the agent did, such as files and commands. See [Agents and models](#agents-and-models).
 
 <img src="media/cover.png" alt="CoT: while the agent thinks about redesigning the whole page, you step in with: Wait, just the button!">
 
@@ -166,6 +166,29 @@ orca plugin uninstall <key>
 Replace `<key>` with the plugin key shown by `orca plugin list`. For CoT, the key is `impinethanku.cot-panel`.
 
 Found a bug? Open an issue and paste **Copy debug info** from settings. It leaves out chat text, file names and error messages.
+
+## Agents and models
+
+Checked against Orca's chat records.
+
+### Shown
+
+| Agent | Models |
+|---|---|
+| claude | Claude Opus 5.5, Claude Sonnet 5.5, Claude Fable 5.2, Claude Haiku 5.5 |
+| opencode | DeepSeek V4.1 Flash, DeepSeek V4 Pro, Local Qwen (LM Studio) |
+| pi | Local Qwen4 |
+| gemini | Gemini 3.5 Flash Lite |
+
+### Not shown
+
+| Agent | Models |
+|---|---|
+| codex | GPT-6.2 Sol, GPT-6.2 Astra, GPT-6 Luna |
+| opencode | Claude (Sonnet 5.5, Opus 5.5), GPT-6 Luna |
+
+Not checked yet: grok, opencode2, omp, copilot, cursor, kimi, kiro, antigravity, hermes, goose, aug, kilo, mimo-code, droid, qwen-code, cline, devin, codebuddy, dsh, qoder-cn.
+If you use one of these, please tell us in an [issue](https://github.com/impinethanku/cot-for-orca/issues) whether its thoughts show.
 
 ## Feedback
 
