@@ -5,11 +5,12 @@
 import { execFile } from "node:child_process";
 import { access } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 /** Where Orca keeps its CLI next to the app; on Linux `orca` is the screen reader, so Orca's is `orca-ide`. */
 export function bundledClis(exe = process.execPath, platform = process.platform): string[] {
-  if (platform === "win32") return [join(dirname(exe), "resources", "bin", "orca.cmd")];
+  if (platform === "win32") return ["orca.exe", "orca.cmd"].map((name) => join(dirname(exe), "resources", "bin", name));
   if (platform !== "darwin") return [join(dirname(exe), "resources", "bin", "orca-ide")];
   const found: string[] = []; // .../Orca.app/Contents/MacOS/Orca, or a helper app further in
   for (let up = dirname(exe); up !== dirname(up); up = dirname(up)) if (basename(up) === "Contents") found.push(join(up, "Resources", "bin", "orca"));
@@ -48,37 +49,31 @@ async function orca(args: string[]): Promise<Record<string, unknown>> {
 
 type Listed = { pluginKey?: string; status?: string; isDev?: boolean; panels?: { id?: string }[] };
 
+/** This copy's folder (src/openpanel.ts sits one level down). */
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+
 /**
- * This plugin's key: the marketplace copy is "<publisher>.cot-panel", a dev copy "local.cot-panel".
- * Of the copies Orca lists, one that is running wins, then one that is idle.
+ * The key of the copy whose button was clicked, never another copy's.
+ * Orca installs a marketplace copy at <user data>/plugins/<key>/<content hash>/, its folder named after its key;
+ * any other folder is a development copy ("local.cot-panel"). If it cannot tell, it returns null.
  */
-export function ownKey(plugins: Listed[], id = "cot-panel", panel = "thoughts"): string | null {
+export function ownKey(plugins: Listed[], root = ROOT, id = "cot-panel", panel = "thoughts"): string | null {
   const mine = plugins.filter((p) => p.pluginKey?.endsWith(`.${id}`) && (p.panels ?? []).some((x) => x.id === panel));
-  const rank = (p: Listed) => (p.status === "running" ? 0 : p.status === "idle" ? 1 : 2);
-  const best = mine.filter((p) => rank(p) < 2).sort((a, b) => rank(a) - rank(b))[0];
-  return best?.pluginKey ?? null;
+  const on = (p: Listed) => p.status === "running" || p.status === "idle";
+  const parts = root.split(/[\\/]/).filter(Boolean);
+  const [plugins_, key] = parts.slice(-3, -1);
+  if (plugins_ === "plugins" && key?.endsWith(`.${id}`)) {
+    const installed = mine.find((p) => !p.isDev && p.pluginKey === key);
+    return installed && on(installed) ? key : null;
+  }
+  const dev = mine.filter((p) => p.isDev && on(p));
+  return dev.length === 1 ? dev[0].pluginKey! : null;
 }
 
-let known: string | null = null;
-
-async function lookUp(): Promise<string> {
+/** Shows the CoT panel in the right sidebar, opening the sidebar if it is closed. The key is looked up on every click. */
+export async function openPanel(): Promise<void> {
   const list = (await orca(["plugin", "list"])).plugins as Listed[] | undefined;
   const key = ownKey(list ?? []);
-  if (!key) throw new Error("Orca does not list CoT as enabled.");
-  return key;
-}
-
-/** Shows the CoT panel in the right sidebar, opening the sidebar if it is closed. */
-export async function openPanel(): Promise<void> {
-  const cached = known;
-  known = cached ?? (await lookUp());
-  try {
-    await orca(["plugin", "open", known, "--panel", "thoughts"]);
-  } catch (error) {
-    known = null;
-    if (!cached) throw error;
-    // The remembered key can go stale (the other copy was turned on or off); look it up once more now.
-    known = await lookUp();
-    await orca(["plugin", "open", known, "--panel", "thoughts"]);
-  }
+  if (!key) throw new Error(`Orca does not list this copy of CoT (${ROOT.split(sep).slice(-2).join(sep)}) as enabled, or lists more than one development copy.`);
+  await orca(["plugin", "open", key, "--panel", "thoughts"]);
 }

@@ -242,11 +242,19 @@ test("링크는 실제 파일 이름으로 판단", async (c) => {
   row("v", "ln", "tool-call", { name: "Read", input: { file_path: link } }); now = { workspaceId: "folder:v" }; await ask("read"); assert.equal(await ask("text", { id: "v", epoch: "e1", path: link }), null);
 });
 
-test("표시줄 버튼은 켜진 CoT의 키를 찾음(마켓판, 개발판)", async () => {
+test("표시줄 버튼은 누른 그 판의 키만 고름", async () => {
   const { ownKey } = await import("../src/openpanel.ts");
-  const p = (pluginKey: string, status: string, panel = "thoughts") => ({ pluginKey, status, panels: [{ id: panel }] });
-  assert.equal(ownKey([p("impinethanku.cot-panel", "idle")]), "impinethanku.cot-panel");
-  assert.equal(ownKey([p("impinethanku.cot-panel", "idle"), p("local.cot-panel", "running")]), "local.cot-panel");
-  assert.equal(ownKey([p("local.cot-panel", "disabled")]), null);
-  assert.equal(ownKey([p("x.not-cot-panel", "running"), p("x.cot-panel", "running", "other")]), null);
+  const p = (pluginKey: string, status: string, isDev: boolean, panel = "thoughts") => ({ pluginKey, status, isDev, panels: [{ id: panel }] });
+  const market = p("impinethanku.cot-panel", "running", false), dev = p("local.cot-panel", "running", true);
+  const inMarket = "C:\\Users\\a\\AppData\\Roaming\\orca\\plugins\\impinethanku.cot-panel\\0a1b2c", inDev = "/home/a/code/cot-for-orca";
+  for (const list of [[market, dev], [dev, market]]) {
+    assert.equal(ownKey(list, inMarket), "impinethanku.cot-panel");
+    assert.equal(ownKey(list, inDev), "local.cot-panel");
+  }
+  assert.equal(ownKey([market], inDev), null);
+  assert.equal(ownKey([dev, p("local2.cot-panel", "idle", true)], inDev), null);
+  assert.equal(ownKey([p("impinethanku.cot-panel", "disabled", false), dev], inMarket), null);
+  assert.equal(ownKey([p("x.cot-panel", "running", false, "other")], "/p/plugins/x.cot-panel/h"), null);
+  assert.equal(ownKey([dev], inMarket), null);
+  assert.equal(ownKey([market, dev], "/home/a/impinethanku.cot-panel/cot"), "local.cot-panel");
 });
