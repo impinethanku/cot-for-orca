@@ -42,7 +42,7 @@ before(() => {
     CREATE TABLE agent_session_records (session_id TEXT PRIMARY KEY, record_json TEXT); CREATE TABLE agent_session_tabs (tab_id TEXT PRIMARY KEY, session_id TEXT, position INTEGER);
     CREATE TABLE journal_items (session_id TEXT, epoch TEXT, item_id TEXT, sequence INTEGER, sequence_index INTEGER, ordinal INTEGER, hidden INTEGER, root INTEGER, kind TEXT, message_role TEXT, lifecycle_state TEXT, payload_json TEXT, turn_completed_at REAL, context_clear INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(session_id, epoch, item_id))`);
   chat("a", "folder:a"); tab("folder:a", "structured-agent-session-a"); think("a", "1", "A 채팅 생각."); doc(["activeWorktreeId"], "folder:a");
-  activate({ host: { call: async () => { if (now instanceof Error) throw now; return now; } }, panels: { handle: (n: string, h: any) => { handlers.set(n, h); } } } as any);
+  activate({ host: { call: async () => { if (now instanceof Error) throw now; return now; } }, panels: { handle: (n: string, h: any) => { handlers.set(n, h); } }, commands: { register: (n: string, h: any) => { handlers.set(`command:${n}`, h); } }, log: () => {} } as any);
 });
 after(() => { j.close(); p.close(); if (was === undefined) delete process.env.ORCA_USER_DATA_PATH; else process.env.ORCA_USER_DATA_PATH = was; setTimeout(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }), 5200).ref(); });
 
@@ -240,4 +240,13 @@ test("링크는 실제 파일 이름으로 판단", async (c) => {
   const target = join(work, "secret.env"), link = join(work, "notes.md"); writeFileSync(target, "A=1");
   try { symlinkSync(target, link); } catch { return c.skip("링크를 만들 권한이 없음"); }
   row("v", "ln", "tool-call", { name: "Read", input: { file_path: link } }); now = { workspaceId: "folder:v" }; await ask("read"); assert.equal(await ask("text", { id: "v", epoch: "e1", path: link }), null);
+});
+
+test("표시줄 버튼은 켜진 CoT의 키를 찾음(마켓판, 개발판)", async () => {
+  const { ownKey } = await import("../src/openpanel.ts");
+  const p = (pluginKey: string, status: string, panel = "thoughts") => ({ pluginKey, status, panels: [{ id: panel }] });
+  assert.equal(ownKey([p("impinethanku.cot-panel", "idle")]), "impinethanku.cot-panel");
+  assert.equal(ownKey([p("impinethanku.cot-panel", "idle"), p("local.cot-panel", "running")]), "local.cot-panel");
+  assert.equal(ownKey([p("local.cot-panel", "disabled")]), null);
+  assert.equal(ownKey([p("x.not-cot-panel", "running"), p("x.cot-panel", "running", "other")]), null);
 });

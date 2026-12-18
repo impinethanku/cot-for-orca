@@ -8,6 +8,7 @@ import { image, show, text } from "./files.ts";
 import type { Chat, Why } from "./parts.ts";
 import { strings } from "./strings.ts";
 import { full, read, revision, type Texts } from "./thoughts.ts";
+import { openPanel } from "./openpanel.ts";
 
 /** orca-plugin.json의 version과 같게 둔다(시험이 확인). */
 const VERSION = "1.0.4";
@@ -20,6 +21,10 @@ const GONE_MS = 30_000;
 type Saving = { panel: string; next(): Promise<Piece | null>; close(): void; part: number; busy: boolean };
 
 export default function activate(orca: OrcaWorkerApi) {
+  // 하단 표시줄의 CoT 칸을 누르면 패널을 연다. 표시줄 칸이 있으면 Orca가 워커를 계속 띄워 둔다.
+  orca.commands.register("cot.openPanel", () => {
+    openPanel().catch((error) => orca.log(`CoT: could not open the panel: ${(error as Error).message}`));
+  });
   const sent = new Map<string, Sent>(), saving = new Map<string, Saving>();
   // 채팅이 아닌 탭으로 옮겼을 때 그대로 둘 채팅. 같은 작업 공간 안에서만 쓴다.
   let last: { workspace: string; id: string } | null = null, serial = 0, gone = 0;
