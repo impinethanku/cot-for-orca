@@ -134,6 +134,15 @@ CoT follows Orca's light or dark theme.
   <img src="media/themes-light.png" alt="The same chat in the light theme and the dark theme, side by side">
 </picture>
 
+## Open it from the status bar
+
+Click **CoT** on the left of Orca's status bar to open the panel, from any workspace.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/status-bar-dark.png">
+  <img src="media/status-bar-light.png" alt="Orca's status bar with the CoT item, which opens the panel">
+</picture>
+
 ## Shortcuts
 
 | Press | What it does |

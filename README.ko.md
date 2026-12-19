@@ -158,6 +158,15 @@ Orca 채팅 기록으로 확인한 결과입니다.
   <img src="media/themes-light.png" alt="밝은 테마와 어두운 테마를 나란히 놓은 그림">
 </picture>
 
+## 상태 표시줄에서 열기
+
+Orca 화면 아래쪽 상태 표시줄 왼쪽의 **CoT**를 누르면 어느 작업 공간에서든 패널이 열립니다.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/status-bar-dark.png">
+  <img src="media/status-bar-light.png" alt="패널을 여는 CoT 항목이 있는 Orca 상태 표시줄">
+</picture>
+
 ## 단축키
 
 | 누를 것 | 하는 일 |
