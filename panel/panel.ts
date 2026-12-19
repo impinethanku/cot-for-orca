@@ -447,6 +447,8 @@ document.addEventListener("wheel", (e) => {
 view.addEventListener("pointerdown", () => { hand(Infinity); addEventListener("pointerup", () => hand(), { once: true }); });
 list.addEventListener("pointerdown", (e) => { if (e.button === 0) pressing = true; });
 for (const e of ["pointerup", "pointercancel", "blur"]) addEventListener(e, () => { pressing = false; });
+// 패널 밖(채팅 쪽)을 누르면 웹뷰 선택이 남아 새 글이 계속 멈추므로, 패널이 포커스를 잃을 때 이 목록 안 선택을 푼다(README "아무 곳이나 누르면 이어짐").
+addEventListener("blur", () => { const s = getSelection(); if (s && s.rangeCount > 0 && s.getRangeAt(0).intersectsNode(list)) s.removeAllRanges(); });
 addEventListener("pointermove", (e) => { if (!e.buttons) pressing = false; }); // 창 밖에서 뗐을 때
 view.addEventListener("touchmove", () => hand(), { passive: true });
 view.addEventListener("keydown", (e) => { if (["ArrowUp", "PageUp", "Home"].includes(e.key)) hand(); });
