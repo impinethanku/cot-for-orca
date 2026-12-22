@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evict, share, sink, stick } from "../src/lines.ts";
+import { evict, settle, share, sink, stick } from "../src/lines.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
   // 펼친 줄의 원문이 와서 줄이 길어져도 새 줄이 없으면 play()가 내려가지 않는다.
@@ -46,4 +46,12 @@ test("받는 중인 원문은 다시 부르지 않음", async () => {
   assert.equal(coming.size, 0);
   const bad = share(coming, ["x"], async () => { throw new Error("x"); });
   await assert.rejects(bad[0]!); await new Promise((r) => setTimeout(r)); assert.equal(coming.size, 0);
+});
+test("같이 기다리는 요청은 하나가 먼저 거절돼도 모두 끝난 뒤에 판단함", async () => {
+  // 먼저 거절된 요청 때문에 같이 기다리던 요청이 끝나기 전에 판단하면, 늦게 온 원문을 보지 못한다.
+  const got = new Set<string>(), late = new Promise<boolean>((done) => setTimeout(() => { got.add("k2"); done(true); }, 30));
+  const refused = await settle([Promise.reject(new Error("busy")), late]);
+  assert.ok(got.has("k2"));
+  assert.deepEqual(refused.map((e) => (e as Error).message), ["busy"]);
+  assert.deepEqual(await settle([Promise.resolve(true)]), []);
 });

@@ -80,3 +80,8 @@ export function share<T>(coming: Map<string, Promise<T>>, keys: string[], start:
   }
   return [...all];
 }
+
+/** 같이 기다리는 요청이 모두 끝날 때까지 기다린다(하나가 먼저 거절돼도 나머지를 기다린다). 거절된 까닭들을 돌려준다. */
+export async function settle(all: Promise<unknown>[]): Promise<unknown[]> {
+  return (await Promise.allSettled(all)).flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
+}

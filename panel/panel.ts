@@ -1,4 +1,4 @@
-import { clockAt, dwell, evict, keep, sentences, share, sink, stick } from "../src/lines.ts";
+import { clockAt, dwell, evict, keep, sentences, settle, share, sink, stick } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -102,7 +102,8 @@ let coming = new Map<string, Promise<boolean>>(), comingAt = gen;
 const inUse = new Map<string, number>();
 /** 펼쳐 둔 줄의 원문 키. 지우지 않고 남긴다(poll의 미리 받기와 줄마다의 load가 서로 지우고 다시 받기를 되풀이하지 않게). */
 const openKeys = () => new Set(lines.flatMap((l) => (!opened.has(l.key) ? [] : l.kind === "ask" ? [l.key] : l.parts.flatMap((x) => x.cut ?? []))));
-/** 잘린 글의 전체를 받아 둔다. 그사이 채팅이 바뀌었거나 못 받은 것이 있으면 false. 받는 중인 것은 다시 부르지 않고 같이 기다린다. */
+/** 잘린 글의 전체를 받아 둔다. 그사이 채팅이 바뀌었거나 못 받은 것이 있으면 false. 받는 중인 것은 다시 부르지 않고 같이 기다린다.
+ * 같이 기다리는 요청이 모두 끝난 뒤에 본다. 필요한 키를 다 받았으면 다른 키의 요청이 거절됐어도 성공이고, 못 받은 키가 있으면 거절된 까닭을 던진다. */
 async function load(keys: string[]): Promise<boolean> {
   const at = gen;
   if (keys.every((k) => whole.has(k))) return true;
@@ -110,10 +111,11 @@ async function load(keys: string[]): Promise<boolean> {
   if (comingAt !== gen) { coming = new Map(); comingAt = gen; }
   for (const k of keys) inUse.set(k, (inUse.get(k) ?? 0) + 1);
   try {
-    await Promise.all(share(coming, keys.filter((k) => !whole.has(k)), receive));
+    const refused = await settle(share(coming, keys.filter((k) => !whole.has(k)), receive));
     if (at !== gen) return false;
     const ok = keys.every((k) => whole.has(k));
     for (const k of evict(whole, new Set(inUse.keys()), openKeys(), 60, HUGE)) whole.delete(k);
+    if (!ok && refused.length) throw refused[0];
     return ok;
   } finally { for (const k of keys) { const n = inUse.get(k)! - 1; if (n) inUse.set(k, n); else inUse.delete(k); } }
 }
