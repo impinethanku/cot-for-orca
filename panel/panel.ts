@@ -280,7 +280,7 @@ function mark() {
 
 const dots = document.createElement("span");
 dots.className = "dots"; dots.setAttribute("aria-hidden", "true"); dots.innerHTML = "<i></i><i></i><i></i><time></time>";
-/** 도는 중에 사람이 보낸 글이 와도 도구 묶음 줄에서 흐르는 시간. 그 줄의 시간이 확정되면 stamp()가 따로 적고 이것은 뺀다. 복사 단추가 안에 붙을 수 있어 글은 첫 글자 마디만 바꾼다. */
+/** 도는 중에 사람이 보낸 글이 와도 도구 묶음 줄에서 흐르는 시간. 그 줄의 시간이 확정되면 stamp()가 따로 적고 이것은 뺀다. 복사 단추가 안에 붙을 수 있어 글은 첫 글자 마디만 바꾼다. 기록을 못 읽는 동안에는 점 셋의 시간처럼 숨긴다(.stale .flow). */
 const flow = document.createElement("time"); flow.className = "flow"; flow.append("");
 /** 마지막 생각이 얼마나 이어지고 있는지. 금방 지나가는 생각에는 안 띄운다. */
 function tick() {
