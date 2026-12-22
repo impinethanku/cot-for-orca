@@ -1,4 +1,4 @@
-/** 저장소의 test/cot69.test.ts로 두고 돌린다. 합성 글과 기록만 쓴다. */
+/** 짧은 Authorization 값을 가리는 미리보기와, 도는 중에 글이 왔을 때 흐르는 시간의 자리를 본다. 합성 글과 기록만 쓴다. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import * as lines from "../src/lines.ts";
 import { builder } from "../src/thoughts.ts";
 
 async function preview(bodies: string[], hidden: boolean) {
-  const dir = mkdtempSync(join(tmpdir(), "cot69-"));
+  const dir = mkdtempSync(join(tmpdir(), "cot-"));
   try {
     const wrong: string[] = [];
     for (const b of bodies) {
