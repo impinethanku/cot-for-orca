@@ -10,7 +10,8 @@ const IMAGE = /\.(png|jpe?g|webp|gif|bmp)$/i;
 const TEXT = /\.(md|mdx|markdown|txt|rst|adoc|[cm]?[jt]sx?|vue|svelte|astro|css|scss|less|html?|py|rb|rs|go|java|kt|kts|swift|dart|c|h|cc|cpp|hpp|cs|php|lua|sql|r|jl|ex|exs|hs|ml|scala|sh|ps1|bat)$/i;
 const SECRET_NAME = /token|secret|credential|password|passwd|[\\/]\.(ssh|aws|gnupg|kube|docker)[\\/]/i;
 // 이름은 MY_API_KEY, clientSecret처럼 앞에 다른 말이 붙어도, 타입이 여러 줄에 걸쳐도 잡는다. "Authorization: Bearer <토큰>"과 headers["Authorization"] = "Bearer <토큰>"은 Bearer 뒤의 토큰을 본다($TOKEN, ${token} 같은 변수는 뺀다).
-const SECRET_TEXT = /-----BEGIN [A-Z ]*PRIVATE KEY|authorization["']?\]?\s*[:=]\s*["'`]?bearer\s+[-A-Za-z0-9._~+/]{16,}|(api[_-]?key|(access|private|secret)[_-]?key|secret|token|passw(or)?d|authorization|bearer)["'?]?\s*(:(?:[^=;{}]|=>|\{[^{}]{0,200}\}){1,160}=(?!>)|[:=])\s*["'`]?[^\s"'`]{8,}|\b(sk|ghp|gho|xox[bp]|AKIA)[-_A-Za-z0-9]{16,}/i;
+// set("Authorization", "Bearer <토큰>")처럼 인자로 넘기거나 'Authorization' => 'Bearer <토큰>'으로 적은 것도 본다. 글 속의 "Authorization, Bearer ..."와 헷갈리지 않게 양쪽 다 따옴표 안일 때만.
+const SECRET_TEXT = /-----BEGIN [A-Z ]*PRIVATE KEY|authorization["']?\]?\s*[:=]\s*["'`]?bearer\s+[-A-Za-z0-9._~+/]{16,}|authorization["']\s*(?:,|=>)\s*["'`]bearer\s+[-A-Za-z0-9._~+/]{16,}|(api[_-]?key|(access|private|secret)[_-]?key|secret|token|passw(or)?d|authorization|bearer)["'?]?\s*(:(?:[^=;{}]|=>|\{[^{}]{0,200}\}){1,160}=(?!>)|[:=])\s*["'`]?[^\s"'`]{8,}|\b(sk|ghp|gho|xox[bp]|AKIA)[-_A-Za-z0-9]{16,}/i;
 // 여는 것만으로 실행되지 않는 종류만 기본 앱으로 연다. 스크립트 같은 나머지는 폴더에서 보여 준다.
 const SAFE = new Set(".png .jpg .jpeg .webp .gif .bmp .avif .pdf .md .txt .log .json .jsonl .csv .tsv .yaml .yml .docx .xlsx .pptx .mp4 .mov .webm .mp3 .wav .glb .blend".split(" "));
 const CHUNK = 540_000, MAX = 16 * 1024 * 1024, PIXELS = 40_000_000;
