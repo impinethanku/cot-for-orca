@@ -196,6 +196,21 @@ test("짧아도 여러 줄인 명령은 접힌 줄만 한 줄이고 원문을 �
   for (const command of ["ls -la", "  git status  "]) assert.equal(toItems([{ ...row, command }])[0]!.parts![0]!.cut, undefined, command);
   assert.equal(toItems([{ ...tool("9", "Read"), path: "/a/b.md" }])[0]!.parts![0]!.cut, undefined);
 });
+test("접힌 글이 같아도 원문이 다른 명령은 둘 다 남고, 원문까지 같으면 하나만 남음", () => {
+  const sh = (id: string, command: string, state = "completed") => ({ ...tool(id, "Bash", state), command }), long = (tail: string) => `echo ${"a".repeat(200)} ${tail}`;
+  const cuts = (rows: object[]) => { const [it] = toItems(rows as any); return it!.parts!.map((p) => p.cut ?? p.text); };
+  assert.deepEqual(cuts([sh("1", "echo a\nrm b"), sh("2", "echo a rm b")]), ["1", "echo a rm b"]);
+  assert.deepEqual(cuts([sh("1", "echo a rm b"), sh("2", "echo a\nrm b")]), ["echo a rm b", "2"]);
+  assert.deepEqual(cuts([sh("1", long("x")), sh("2", long("y"))]), ["1", "2"]);
+  // 원문까지 같으면 지금처럼 앞의 것을 지우고 뒤의 것이 끝에 남는다(실패 표시도 뒤의 것).
+  const [same] = toItems([sh("1", "echo a\nrm b", "failed"), sh("2", "ls"), sh("3", "echo a\nrm b")] as any);
+  assert.deepEqual(same!.parts!.map((p) => [p.text, p.cut, !!p.bad]), [["ls", undefined, false], ["echo a rm b", "3", false]]);
+  assert.deepEqual(cuts([sh("1", long("x")), sh("2", long("y")), sh("3", long("x"))]), ["2", "3"]);
+  // 나눠 읽어도 같고, 30개 한도와 앞의 개수도 맞는다. 화면으로 가는 줄에는 원문을 싣지 않는다.
+  const b = builder(); for (let i = 0; i < 33; i++) b.push(sh(`c${i}`, long(String(i))) as any); b.push(sh("again", long("32")) as any);
+  const [it] = b.out; assert.deepEqual([it!.parts!.length, it!.more, it!.parts!.at(-1)!.cut, it!.parts![0]!.cut], [30, 3, "again", "c3"]);
+  assert.ok(it!.parts!.every((p) => p.text.length <= 161)); assert.ok(!JSON.stringify(b.out).includes(" 32"));
+});
 test("걸린 시간과 기다린 시간", () => {
   const M = 60_000, T = 1e12, at = (r: object, m: number, done?: number) => ({ ...r, seen: T + m * M, ...(done !== undefined && { done: T + done * M }) }) as any;
   const u = (id: string) => ({ ...msg(id, "user", ""), ask: id, typed: 1 }), run = (rows: any[]) => { const b = builder(); rows.forEach(b.push); const now = b.now(); return [b.out.map((i) => [i.kind, i.gap ? (i.gap.to - i.gap.from) / M : i.ms === undefined ? null : i.ms / M]), now]; };

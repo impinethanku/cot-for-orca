@@ -56,6 +56,8 @@ export function builder(cwd = "", whole = false) {
   const add = (it: Omit<Item, "turn">) => { const full = { ...it, turn }; out.push(full); turn = false; any = true; return full; };
   // open은 아직 끝나지 않은 생각이나 한 일 묶음과 그 시작 시각. idle은 사람을 기다리기 시작한 시각(0이면 일하는 중). end는 지금 차례가 끝난 시각(0이면 도는 중).
   let open: { it: Item; at: number } | null = null, idle = 0, end = 0, seen = 0;
+  // 잘라 보낸 한 일의 원문. 같은 줄인지 원문으로 가린다. 화면으로 가는 Item에는 싣지 않는다.
+  const origin = new WeakMap<Part, string>();
   const close = (at: number) => { if (open && at > open.at) { open.it.at = open.at; open.it.ms = at - open.at; } open = null; };
   const settle = () => { if (end) { close(end); idle ||= end; end = 0; } };
   const clock = (r: Row) => {
@@ -77,12 +79,14 @@ export function builder(cwd = "", whole = false) {
       const part = workPart(r, cwd, whole ? undefined : 160);
       if (r.lifecycle_state === "failed") part.bad = true;
       // 160자를 넘거나 줄바꿈과 겹친 빈칸을 한 칸으로 합쳤으면 원문이 다르다. 펼치거나 복사할 때 원문을 다시 받는다.
-      if (!whole && part.text !== workPart(r, cwd).text) part.cut = String(r.item_id);
+      const raw = whole ? part.text : workPart(r, cwd).text;
+      if (!whole && part.text !== raw) { part.cut = String(r.item_id); origin.set(part, raw); }
       work ??= add({ id: String(r.item_id), kind: "work", text: "", parts: [], more: 0 });
       // 질문을 띄운 동안은 도구가 아니라 사람을 기다린 시간이다.
       if (seen && /question/i.test(String(r.name ?? ""))) { close(seen); idle = seen; } else if (seen) open ??= { it: work, at: seen };
       const parts = work.parts!;
-      if (!whole) { const same = parts.findIndex((p) => p.text === part.text && p.file === part.file && p.verb === part.verb); if (same >= 0) parts.splice(same, 1); }
+      // 접힌 글이 같아도 원문이 다르면 다른 줄이다(하나만 남으면 다른 하나를 펼치거나 복사할 수 없다).
+      if (!whole) { const same = parts.findIndex((p) => (origin.get(p) ?? p.text) === raw && p.file === part.file && p.verb === part.verb); if (same >= 0) parts.splice(same, 1); }
       parts.push(part);
       if (!whole && parts.length > 30) { if (parts.shift()!.bad) work.moreBad = true; work.more!++; }
       return;
