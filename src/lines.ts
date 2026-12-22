@@ -44,3 +44,6 @@ export function dwell(line: string, waiting: number, finished: boolean): number 
 
 /** take()가 같은 자리의 줄을 바꿔 넣은 뒤 맨 아래로 갈지. 따라가던 중(follow)은 줄이 길어지기 전에 잰 값을 받는다. 위로 올려 읽는 중이면 그대로 둔다. */
 export const stick = (follow: boolean, replaced: boolean) => follow && replaced;
+
+/** 펼친 줄의 원문이 늦게 와서 줄이 길어진 뒤 맨 아래로 갈지. held는 take()가 높이를 잡아 둔 줄, byHand는 사람이 방금 눌러 펼친 줄. 다시 그려진 줄(redraw)도 따라가던 중이면 내려간다. */
+export const sink = (follow: boolean, held: boolean, byHand: boolean) => follow && (held || !byHand);

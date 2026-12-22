@@ -1,4 +1,4 @@
-import { dwell, keep, sentences, stick } from "../src/lines.ts";
+import { dwell, keep, sentences, sink, stick } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -135,12 +135,14 @@ function fit(p: HTMLElement, l: Line) {
     p.querySelector("em")?.remove(); const span = p.querySelector("span")!; span.title = "";
     span.replaceChildren(...l.parts.map((x) => piece(x, undefined, true)));
     const need = l.parts.flatMap((x) => (x.cut && !whole.has(x.cut) ? [x.cut] : []));
-    // minHeight는 take()가 늦는 원문을 기다리며 앞 높이를 잡아 둔 것. 원문이 오거나 못 받으면 푼다. 따라가던 중이면 맨 아래로 간다.
+    // minHeight는 take()가 늦는 원문을 기다리며 앞 높이를 잡아 둔 것. 원문이 오거나 못 받으면 푼다.
+    // 따라가던 중이면 맨 아래로 간다. 잡아 둔 높이가 없는 redraw()의 줄도 같다. 사람이 눌러 펼친 그 요소(data-hand)는 읽으려고 펼친 것이라 움직이지 않는다.
+    // 다시 그리면 element()가 새 요소를 만들어 data-hand가 없으므로, 펼치기를 누른 경우와 다시 그린 경우가 갈린다.
     if (need.length) load(need).catch((e) => { report(e); return false; }).then((ok) => {
       if (!opened.has(l.key) || !p.isConnected) return;
       const top = view.scrollTop, held = p.style.minHeight; p.style.minHeight = "";
       if (ok) fit(p, l);
-      view.scrollTop = top; if (held && follow) toBottom(false);
+      view.scrollTop = top; if (sink(follow, !!held, p.dataset.hand !== undefined)) toBottom(false);
     });
     else p.style.minHeight = "";
     if (l.more) { const b = document.createElement("b"); b.textContent = t.more(l.more); span.prepend(b); }
@@ -713,6 +715,7 @@ list.addEventListener("click", async (e) => {
   if (row && item) {
     if (row.classList.contains("one")) return;
     if (!opened.delete(item.key)) opened.add(item.key);
+    if (opened.has(item.key)) row.dataset.hand = ""; else delete row.dataset.hand;
     const top = view.scrollTop; copy.remove(); folder.remove(); fit(row, item); view.scrollTop = top;
     if (view.scrollHeight - view.clientHeight - view.scrollTop > 24) { follow = false; now.hidden = false; }
     return;
