@@ -1,4 +1,4 @@
-import { dwell, keep, sentences, sink, stick } from "../src/lines.ts";
+import { dwell, evict, keep, sentences, share, sink, stick } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -97,12 +97,28 @@ function measure() {
 }
 /** 펼쳐 둔 한 일 줄. */
 const opened = new Set<string>(), whole = new Map<string, string>();
-/** 잘린 글의 전체를 받아 둔다. 그사이 채팅이 바뀌었거나 못 받은 것이 있으면 false. */
+/** 받는 중인 원문(그 채팅의 gen에서만 같이 기다린다)과, 지금 load가 받거나 쓰는 중인 키의 수. */
+let coming = new Map<string, Promise<boolean>>(), comingAt = gen;
+const inUse = new Map<string, number>();
+/** 펼쳐 둔 줄의 원문 키. 지우지 않고 남긴다(poll의 미리 받기와 줄마다의 load가 서로 지우고 다시 받기를 되풀이하지 않게). */
+const openKeys = () => new Set(lines.flatMap((l) => (!opened.has(l.key) ? [] : l.kind === "ask" ? [l.key] : l.parts.flatMap((x) => x.cut ?? []))));
+/** 잘린 글의 전체를 받아 둔다. 그사이 채팅이 바뀌었거나 못 받은 것이 있으면 false. 받는 중인 것은 다시 부르지 않고 같이 기다린다. */
 async function load(keys: string[]): Promise<boolean> {
-  const need = keys.filter((k) => !whole.has(k)), at = gen;
-  if (!need.length) return true;
+  const at = gen;
+  if (keys.every((k) => whole.has(k))) return true;
   if (!chat) return false;
-  const got = new Map<string, string>(), ask = { ...of(), items: need };
+  if (comingAt !== gen) { coming = new Map(); comingAt = gen; }
+  for (const k of keys) inUse.set(k, (inUse.get(k) ?? 0) + 1);
+  try {
+    await Promise.all(share(coming, keys.filter((k) => !whole.has(k)), receive));
+    if (at !== gen) return false;
+    const ok = keys.every((k) => whole.has(k));
+    for (const k of evict(whole, new Set(inUse.keys()), openKeys(), 60, HUGE)) whole.delete(k);
+    return ok;
+  } finally { for (const k of keys) { const n = inUse.get(k)! - 1; if (n) inUse.set(k, n); else inUse.delete(k); } }
+}
+async function receive(need: string[]): Promise<boolean> {
+  const at = gen, got = new Map<string, string>(), ask = { ...of(), items: need };
   let from: Texts["next"], sum = 0;
   do {
     const r = (await orca.plugin.request("full", { ...ask, ...(from && { from }) })) as Texts | null;
@@ -112,10 +128,7 @@ async function load(keys: string[]): Promise<boolean> {
   } while (from && sum < HUGE);
   if (from) return false;
   for (const [k, v] of got) if (v) whole.set(k, v);
-  const ok = keys.every((k) => whole.has(k));
-  let kept = 0; for (const v of whole.values()) kept += v.length;
-  for (const [k, v] of whole) { if (whole.size <= 60 && kept <= HUGE) break; if (!keys.includes(k)) { whole.delete(k); kept -= v.length; } }
-  return ok;
+  return true;
 }
 /** 펼쳐 보여 줄 만큼만. 아주 긴 글을 다 그리면 화면이 멈춘다. 복사는 전체 글을 쓴다. */
 const brief = (s: string) => (s.length > SHOW ? `${s.slice(0, SHOW)}…\n(${t.tooLong})` : s);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sink, stick } from "../src/lines.ts";
+import { evict, share, sink, stick } from "../src/lines.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
   // 펼친 줄의 원문이 와서 줄이 길어져도 새 줄이 없으면 play()가 내려가지 않는다.
@@ -22,4 +22,28 @@ test("펼친 줄의 원문이 늦게 와 길어지면 따라가던 중이고 사
   assert.equal(sink(false, true, false), false);
   assert.equal(sink(false, false, false), false);
   assert.equal(sink(false, false, true), false);
+});
+test("받아 둔 원문은 펼쳐 둔 줄과 받는 중인 것을 남기고 오래된 것부터 지움", () => {
+  const texts = (keys: string[], n = 1) => new Map(keys.map((k) => [k, "x".repeat(n)]));
+  const keys = (n: number, p = "k") => Array.from({ length: n }, (_, i) => `${p}${i}`);
+  // 펼친 줄의 잘린 글이 60개를 넘어도, 줄 하나의 load(그 줄의 키만 받는 중)가 다른 펼친 줄의 원문을 지우지 않는다.
+  assert.deepEqual(evict(texts(keys(70)), new Set(["k0", "k1"]), new Set(keys(70)), 60, 1000), []);
+  // 펼치지 않은 것은 오래된 것부터 60개까지 지운다.
+  assert.deepEqual(evict(texts([...keys(10, "old"), ...keys(55)]), new Set(), new Set(keys(55)), 60, 1000), keys(5, "old"));
+  // 펼친 줄이라도 다 합쳐 글자 수 한도를 넘으면 받는 중이 아닌 것부터 지운다(메모리가 끝없이 늘지 않음).
+  assert.deepEqual(evict(texts(["a", "b", "c", "d"], 40), new Set(["a"]), new Set(["a", "b", "c", "d"]), 60, 100), ["b", "c"]);
+  assert.deepEqual(evict(texts(["a"], 400), new Set(["a"]), new Set(), 60, 100), []);
+});
+test("받는 중인 원문은 다시 부르지 않음", async () => {
+  const coming = new Map<string, Promise<boolean>>(), asked: string[][] = [];
+  let go!: (v: boolean) => void;
+  const start = (keys: string[]) => { asked.push(keys); return new Promise<boolean>((done) => { go = done; }); };
+  const a = share(coming, ["x", "y"], start), b = share(coming, ["y", "x"], start), c = share(coming, ["y", "z", "z"], async (keys) => { asked.push(keys); return true; });
+  assert.deepEqual(asked, [["x", "y"], ["z"]]);
+  assert.equal(a.length, 1); assert.equal(b[0], a[0]); assert.equal(c.length, 2);
+  go(true); assert.deepEqual(await Promise.all([...a, ...b, ...c]), [true, true, true, true]);
+  // 끝나면 다음에는 다시 부를 수 있다. 실패해도 같다.
+  assert.equal(coming.size, 0);
+  const bad = share(coming, ["x"], async () => { throw new Error("x"); });
+  await assert.rejects(bad[0]!); await new Promise((r) => setTimeout(r)); assert.equal(coming.size, 0);
 });

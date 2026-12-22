@@ -47,3 +47,25 @@ export const stick = (follow: boolean, replaced: boolean) => follow && replaced;
 
 /** 펼친 줄의 원문이 늦게 와서 줄이 길어진 뒤 맨 아래로 갈지. held는 take()가 높이를 잡아 둔 줄, byHand는 사람이 방금 눌러 펼친 줄. 다시 그려진 줄(redraw)도 따라가던 중이면 내려간다. */
 export const sink = (follow: boolean, held: boolean, byHand: boolean) => follow && (held || !byHand);
+
+/** 받아 둔 원문 가운데 지울 키(오래된 것부터). busy는 지금 받거나 쓰는 중, open은 펼쳐 둔 줄의 것. 둘 다 아닌 것을 count개와 chars글자 아래가 될 때까지 지운다.
+ * 펼쳐 둔 줄의 것은 개수로는 지우지 않지만(서로 지우고 다시 받기를 되풀이하지 않게), 다 합쳐 chars를 넘으면 busy가 아닌 것부터 지운다(메모리가 끝없이 늘지 않게). */
+export function evict(kept: Map<string, string>, busy: Set<string>, open: Set<string>, count: number, chars: number): string[] {
+  const out: string[] = [];
+  let n = kept.size, sum = 0;
+  for (const v of kept.values()) sum += v.length;
+  for (const [k, v] of kept) { if (n <= count && sum <= chars) break; if (!busy.has(k) && !open.has(k)) { out.push(k); n--; sum -= v.length; } }
+  for (const [k, v] of kept) { if (sum <= chars) break; if (!busy.has(k) && open.has(k)) { out.push(k); sum -= v.length; } }
+  return out;
+}
+
+/** 받는 중인 원문은 다시 부르지 않는다. 아직 아무도 받지 않는 키만 start로 한 번에 받고, 받는 중인 키는 그 요청을 같이 기다린다. 끝나면(실패해도) coming에서 뺀다. */
+export function share<T>(coming: Map<string, Promise<T>>, keys: string[], start: (keys: string[]) => Promise<T>): Promise<T>[] {
+  const all = new Set<Promise<T>>(), fresh = [...new Set(keys)].filter((k) => { const p = coming.get(k); if (p) all.add(p); return !p; });
+  if (fresh.length) {
+    const p = start(fresh), done = () => { for (const k of fresh) if (coming.get(k) === p) coming.delete(k); };
+    for (const k of fresh) coming.set(k, p);
+    p.then(done, done); all.add(p);
+  }
+  return [...all];
+}
