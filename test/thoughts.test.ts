@@ -97,6 +97,17 @@ test("Authorization: Bearer 토큰이 있는 글은 안 띄움", async () => {
     assert.ok(performance.now() - start < 1000);
   } finally { rmSync(dir, { recursive: true }); }
 });
+test("대괄호와 따옴표가 있는 이름에 Authorization을 대입해도 안 띄움", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cot-")), put = (n: string, b: string) => { const p = join(dir, n); writeFileSync(p, b); return p; };
+  try {
+    for (const [n, b] of [["a.ts", 'headers["Authorization"] = "Bearer FIXTURE0000000000000000";'], ["b.py", "headers['Authorization'] = 'Bearer FIXTURE0000000000000000'"], ["c.js", "req.headers.authorization = `Bearer FIXTURE0000000000000000`;"], ["d.ts", 'const h = { ["Authorization"]: "Bearer FIXTURE0000000000000000" };'], ["e.sh", "AUTHORIZATION=Bearer FIXTURE0000000000000000"]] as const) assert.equal(await text(put(n, b)), null, b);
+    for (const [n, b] of [["f.ts", 'headers["Authorization"] = `Bearer ${token}`;'], ["g.ts", 'headers["Authorization"] = "Bearer " + token;'], ["h.ts", 'if (headers["Authorization"] === "Bearer") return;'], ["i.py", "headers['Authorization'] = get_bearer(token)"], ["j.md", "Set Authorization = Bearer tokens."], ["k.ts", 'const ok = headers["Authorization"]?.startsWith("Bearer ");']] as const) assert.equal(await text(put(n, b)), b, b);
+    // 4KB만 읽지만, 긴 글에서도 정규식이 느려지지 않는지 본다.
+    const start = performance.now();
+    for (const b of ['headers["Authorization"] = "Bearer '.repeat(110), `authorization"]${" ".repeat(2000)}=${" ".repeat(2000)}bearer`, `Authorization"] = Bearer ${"a".repeat(4000)}`.slice(0, 4000), '["Authorization"]='.repeat(220)]) await text(put("long.md", b));
+    assert.ok(performance.now() - start < 1000);
+  } finally { rmSync(dir, { recursive: true }); }
+});
 test("열 수 있는 파일만", async () => {
   if (win) { assert.equal(local("C:/a/b.png"), "C:\\a\\b.png"); assert.equal(local("/c/a/b.png"), "c:\\a\\b.png");
     for (const p of ["\\\\server\\a.png", "C:\\Users\\x\\CrossDevice\\p\\a.png", 'C:\\a" /x.png', "b.png", null]) assert.equal(local(p), null); }
