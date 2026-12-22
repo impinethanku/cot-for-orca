@@ -171,7 +171,8 @@ async function readBot(dir: string): Promise<string | undefined> {
       return String(JSON.parse(buffer.toString("utf8", 0, bytesRead))?.name ?? "");
     }, true);
     // withFile은 빈 파일에 use를 부르지 않는다. 비우고 다시 쓰는 저장 중의 빈 파일은 반만 적힌 JSON처럼 앞서 읽은 이름을 지킨다.
-    if (name === null) return await stat(p).then((s) => (s.isFile() && !s.size ? undefined : ""), missed);
+    // 빈 파일로 본 뒤 여기서 다시 볼 때 저장이 끝나 크기가 있어도 같다(새 이름은 다음 읽기에 보인다). 보통 파일이 아니면 빈 이름.
+    if (name === null) return await stat(p).then((s) => (s.isFile() ? undefined : ""), missed);
     return name;
   } catch (e) { return missed(e); }
 }

@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import fsp from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dwell, keep, sentences } from "../src/lines.ts";
@@ -261,4 +263,22 @@ test("bot.json을 빨리 못 읽으면 기다리지 않고, 늦은 읽기는 폴
   assert.equal(await botName("/slow/a", slow, 50), "늦은 봇"); assert.equal(calls, 2);
   finish("새 이름"); await new Promise((r) => setTimeout(r));
   assert.equal(await botName("/slow/a", async () => "빠른 봇", 50), "빠른 봇");
+});
+test("빈 bot.json을 읽은 직후에 저장이 끝나도 앞서 읽은 이름을 지키고, 다음 읽기에 새 이름이 보임", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cot-")), file = join(dir, "bot.json"), open = fsp.open;
+  try {
+    writeFileSync(file, '{"name":"봇"}');
+    assert.equal(await botName(dir), "봇");
+    writeFileSync(file, "");
+    // 빈 파일을 열었다 닫는 순간 저장이 끝난다.
+    fsp.open = (async (...a: Parameters<typeof open>) => {
+      const h = await open(...a), close = h.close.bind(h);
+      h.close = async () => { await close(); writeFileSync(file, '{"name":"새 이름"}'); };
+      return h;
+    }) as typeof open;
+    syncBuiltinESMExports();
+    assert.equal(await botName(dir), "봇");
+    fsp.open = open; syncBuiltinESMExports();
+    assert.equal(await botName(dir), "새 이름");
+  } finally { fsp.open = open; syncBuiltinESMExports(); rmSync(dir, { recursive: true, force: true }); }
 });
