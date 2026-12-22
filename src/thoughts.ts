@@ -195,11 +195,13 @@ export async function full(id: string, epoch: string, items: string[], from?: Te
   const texts: Record<string, string> = {}, start = from ? items.indexOf(from.item) : 0;
   if (start < 0) return null;
   const floor = all ? 0 : await cleared(id, epoch);
-  let used = 0;
-  for (const item of items.slice(start, 30)) {
+  let used = 0, looked = 0;
+  // 한 번에 찾는 것은 30개까지. 남은 것은 next로 이어 준다(그 첫 글의 길이를 of에 실어, 이어 받을 때 바뀌었는지 가린다).
+  for (const item of items.slice(start)) {
     const [r] = await chats(`SELECT ${COLUMNS} FROM journal_items WHERE ${VISIBLE} AND sequence > ? AND item_id = ? AND (kind = 'tool-call' OR message_role = 'user') LIMIT 1`, id, epoch, floor || -1, item);
+    const text = !r ? "" : r.kind === "tool-call" ? workPart(unpack(r)).text : said(r).text, at = item === from?.item ? from.at : 0;
+    if (looked++ === 30) return { texts, next: { item, at: 0, of: text.length } };
     if (!r) continue;
-    const text = r.kind === "tool-call" ? workPart(unpack(r)).text : said(r).text, at = item === from?.item ? from.at : 0;
     if (item === from?.item && from.of !== text.length) return null;
     let piece = text.slice(at), cost = size(piece);
     if (used + cost > BUDGET) {

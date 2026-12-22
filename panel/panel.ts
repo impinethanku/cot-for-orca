@@ -120,9 +120,12 @@ async function load(keys: string[]): Promise<boolean> {
 async function receive(need: string[]): Promise<boolean> {
   const at = gen, got = new Map<string, string>(), ask = { ...of(), items: need };
   let from: Texts["next"], sum = 0;
+  // 도중에 끊기면(뒤 쪽이 null이거나 요청이 거절됨) 끝까지 받은 키만 둔다. 이어 받던 키(from.item)는 반만 왔을 수 있어 쓰지 않는다.
+  const some = () => { if (at === gen) for (const [k, v] of got) if (v && k !== from?.item) whole.set(k, v); };
   do {
-    const r = (await orca.plugin.request("full", { ...ask, ...(from && { from }) })) as Texts | null;
-    if (at !== gen || !r) return false;
+    const r = (await orca.plugin.request("full", { ...ask, ...(from && { from }) }).catch((e) => { some(); throw e; })) as Texts | null;
+    if (at !== gen) return false;
+    if (!r) { some(); return false; }
     for (const [k, v] of Object.entries(r.texts)) { got.set(k, (got.get(k) ?? "") + v); sum += v.length; }
     from = r.next;
   } while (from && sum < HUGE);
@@ -154,7 +157,8 @@ function fit(p: HTMLElement, l: Line) {
     if (need.length) load(need).catch((e) => { report(e); return false; }).then((ok) => {
       if (!opened.has(l.key) || !p.isConnected) return;
       const top = view.scrollTop, held = p.style.minHeight; p.style.minHeight = "";
-      if (ok) fit(p, l);
+      // 요청이 거절됐어도 이 줄의 원문을 다 받았으면 원문으로 그린다.
+      if (ok || need.every((k) => whole.has(k))) fit(p, l);
       view.scrollTop = top; if (sink(follow, !!held, p.dataset.hand !== undefined)) toBottom(false);
     });
     else p.style.minHeight = "";
