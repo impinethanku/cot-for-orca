@@ -119,6 +119,36 @@ test("Authorization을 함수 인자나 =>로 넘긴 Bearer 토큰도 안 띄움
     assert.ok(performance.now() - start < 1000);
   } finally { rmSync(dir, { recursive: true }); }
 });
+test("이름 없는 Bearer, 백틱 이름, Basic과 Token, 다른 비밀 이름의 대괄호 대입도 안 띄움", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cot-")), put = (n: string, b: string) => { const p = join(dir, n); writeFileSync(p, b); return p; };
+  try {
+    const hidden = [
+      'const auth = "Bearer FIXTURE0000000000000000"', "headers.set(`Authorization`, `Bearer FIXTURE0000000000000000`)", "const auth = 'Bearer eyJhbGciOiJIUzI1NiJ9.e30.FIXTURE0'",
+      "Authorization: Basic dXNlcjpwYXNzd29yZA==", 'headers["Authorization"] = "Basic dXNlcjpwYXNzd29yZA=="', 'setRequestHeader("Authorization", "Basic dXNlcjpwYXNzd29yZA==")', "Authorization: Token FIXTURE0000000000000000", "headers.set(`Authorization`, `Token FIXTURE0000000000000000`)",
+      'config["apiKey"] = "FIXTURE0000000000000000"', 'process.env["CLIENT_SECRET"] = "FIXTURE0000000000000000"', 'h["x-api-key"] = "FIXTURE0000000000000000"', 'user["password"] = "hunter2hunter2"', "config['apiKey'] = 'FIXTURE0000000000000000'",
+      // 지금처럼 숨긴다.
+      "Authorization: Bearer YOUR_ACCESS_TOKEN", 'curl -H "Authorization: Bearer YOUR_ACCESS_TOKEN"',
+    ];
+    for (const b of hidden) assert.equal(await text(put("s.ts", b)), null, b);
+    const shown = [
+      'const h = "Bearer YOUR_ACCESS_TOKEN"', "Send a Bearer token in the Authorization header.", "Bearer authentication is described in RFC 6750.", "Authorization: Basic authentication is supported.", 'const label = "Bearer token"',
+      'config["apiKey"] = process.env.API_KEY', 'config["apiKey"] = "<your key>"', 'obj["token"] = token', 'obj["secretName"] = getSecretName()', 'The `config["apiKey"]` = your key.',
+      ...["Bearer", "Basic", "Token"].flatMap((s) => ["$TOKEN", "${token}", "<YOUR_TOKEN>", "{{token}}"].flatMap((v) => [`Authorization: ${s} ${v}`, `headers.set(\`Authorization\`, \`${s} ${v}\`);`, `const auth = "${s} ${v}";`])),
+      // 평범한 글, 사용 설명, 타입 선언, 변수만 쓰는 코드.
+      'headers.set(`Authorization`, `Basic ${btoa(user + ":" + pass)}`);', "const auth = `Bearer ${accessToken}`;", 'type Scheme = "Bearer" | "Basic" | "Token";', 'const prefix = "Bearer ";',
+      'throw new Error("Bearer token missing from Authorization header");', "Use `Authorization: Token <api-token>` for legacy clients.", "Authorization: Basic <base64(user:pass)>", "Pass the token with `Authorization: Bearer`.",
+      'config["apiKey"] = config["apiKey"] ?? "";', "settings[\"password\"] = input.value;", 'secrets["apiKey"] = "${API_KEY}"', 'secrets["apiKey"] = "{{api_key}}"', 'env["TOKEN"] = "$TOKEN"', 'if (config["apiKey"] === "") throw new Error("missing");',
+      "interface Options { headers: Record<string, string>; token?: string }", 'const ok = h["Authorization"]?.startsWith("Basic ");',
+    ];
+    for (const b of shown) assert.equal(await text(put("n.ts", b)), b, b);
+    // 4KB만 읽지만, 새 갈래마다 긴 글에서도 정규식이 느려지지 않는지 본다.
+    const start = performance.now();
+    for (const b of ['"Bearer '.repeat(600), `"Bearer ${"a".repeat(4000)}`, `"Bearer${" ".repeat(4000)}`, `"Bearer ${"a".repeat(3980)}1`, '"Bearer aaaaaaaaaaaaaaaaaaaaaaaa '.repeat(200),
+      "`Authorization`, `Bearer ".repeat(200), `\`authorization\`${" ".repeat(2000)},${" ".repeat(1990)}\`basic`, `Authorization: Basic ${"a".repeat(4000)}`, "Authorization: Token ".repeat(200), `"Authorization", "Token ${"a".repeat(4000)}`,
+      'config["apiKey"] = "'.repeat(200), `x["token"]${" ".repeat(2000)}=${" ".repeat(1990)}"`, `x["password"] = "${"a".repeat(4000)}`, '["secret"]'.repeat(400)]) await text(put("long.md", b.slice(0, 4000)));
+    assert.ok(performance.now() - start < 1000);
+  } finally { rmSync(dir, { recursive: true }); }
+});
 test("열 수 있는 파일만", async () => {
   if (win) { assert.equal(local("C:/a/b.png"), "C:\\a\\b.png"); assert.equal(local("/c/a/b.png"), "c:\\a\\b.png");
     for (const p of ["\\\\server\\a.png", "C:\\Users\\x\\CrossDevice\\p\\a.png", 'C:\\a" /x.png', "b.png", null]) assert.equal(local(p), null); }
