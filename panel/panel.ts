@@ -1,4 +1,4 @@
-import { dwell, keep, sentences } from "../src/lines.ts";
+import { dwell, keep, sentences, stick } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -383,13 +383,18 @@ function take(next: Chat | null) {
   if (start > 0 && follow) { els.splice(0, start).forEach((e) => { folds.delete(e.dataset.key!); e.remove(); }); while (list.firstElementChild?.matches(".unfold")) list.firstElementChild.remove(); drawn -= start; toBottom(false); }
   else if (start > 0) lines = [...old.slice(0, start), ...lines];
   const from = follow ? 0 : start;
+  // 줄이 길어지면 맨 아래에서 멀어져 보이므로 바꾸기 전에 따라가던 중이었는지 잡아 둔다.
+  const was = follow;
+  let replaced = false;
   for (let i = 0; i < kept.length; i++) {
     const at = from + i, a = old[start + i]!, b = lines[at];
     if (!b || b.key !== a.key) { redraw(); if (follow) toBottom(false); return; }
-    if (b.text !== a.text || b.parts.some((x, n) => x.file !== a.parts[n]?.file || x.bad !== a.parts[n]?.bad || x.cut !== a.parts[n]?.cut)) { const e = element(b, false); if (opened.has(b.key) && b.parts.some((x) => x.cut && !whole.has(x.cut))) e.style.minHeight = `${els[at]?.offsetHeight ?? 0}px`; if (els[at]?.classList.contains("now")) e.classList.add("now"); els[at]?.replaceWith(e); }
+    if (b.text !== a.text || b.parts.some((x, n) => x.file !== a.parts[n]?.file || x.bad !== a.parts[n]?.bad || x.cut !== a.parts[n]?.cut)) { const e = element(b, false); if (opened.has(b.key) && b.parts.some((x) => x.cut && !whole.has(x.cut))) e.style.minHeight = `${els[at]?.offsetHeight ?? 0}px`; if (els[at]?.classList.contains("now")) e.classList.add("now"); replaced ||= !!els[at]; els[at]?.replaceWith(e); }
     else if (b.ms !== a.ms && els[at]) { if (b.kind === "work") fit(els[at]!, b); stamp(els[at]!, b); }
   }
   if (timer === undefined) play(); else mark();
+  // 원문이 이미 있으면 fit()은 내려가지 않고, 새 줄이 없으면 play()도 내려가지 않는다.
+  if (stick(was, replaced)) toBottom(false);
 }
 
 /** 지금 보는 채팅을 확인하지 못하는 동안: 남은 글은 흐리게 두고 누르기, 복사, 파일, 새 내보내기를 막는다. 받던 글은 버린다. */

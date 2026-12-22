@@ -41,3 +41,6 @@ export function dwell(line: string, waiting: number, finished: boolean): number 
   const ms = Math.min(4200, Math.max(900, line.length * 38));
   return waiting > 12 ? 150 : waiting > 5 ? ms * 0.35 : waiting > 2 ? ms * 0.6 : ms;
 }
+
+/** take()가 같은 자리의 줄을 바꿔 넣은 뒤 맨 아래로 갈지. 따라가던 중(follow)은 줄이 길어지기 전에 잰 값을 받는다. 위로 올려 읽는 중이면 그대로 둔다. */
+export const stick = (follow: boolean, replaced: boolean) => follow && replaced;
