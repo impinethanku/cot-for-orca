@@ -76,10 +76,13 @@ function spent(ms = 0) { const s = Math.floor(ms / 1000); return s >= 5 ? t.span
 /** 끝난 생각이나 한 일 뒤에 걸린 시간을 적는다. */
 function stamp(p: HTMLElement, l: Line) {
   const text = timeText(l.at ?? 0, l.ms ?? 0), had = p.querySelector<HTMLElement>(":scope > time:not(.flow)");
-  if (!text) { had?.remove(); return; }
-  if (had) { had.textContent = text; when(had, l.at!, l.at! + l.ms!); return; }
+  // 시간이 확정되면 흐르던 시간은 같은 순간에 뺀다. 한 줄에 시간은 하나다.
+  const done = () => { if (l.ms !== undefined && flow.parentElement === p) unflow(); };
+  if (!text) { had?.remove(); return done(); }
+  if (had) { had.textContent = text; when(had, l.at!, l.at! + l.ms!); return done(); }
   const e = document.createElement("time"); e.textContent = text; when(e, l.at!, l.at! + l.ms!);
   const before = p.querySelector(":scope > .copy, :scope > small, :scope > .dots"); if (before) before.before(e); else p.append(e);
+  done();
 }
 const toLines = (items: Item[]): Line[] =>
   items.flatMap((it): Line[] =>
@@ -273,6 +276,12 @@ const dots = document.createElement("span");
 dots.className = "dots"; dots.setAttribute("aria-hidden", "true"); dots.innerHTML = "<i></i><i></i><i></i><time></time>";
 /** 도는 중에 사람이 보낸 글이 와도 도구 묶음 줄에서 흐르는 시간. 그 줄의 시간이 확정되면 stamp()가 따로 적고 이것은 뺀다. 복사 단추가 안에 붙을 수 있어 글은 첫 글자 마디만 바꾼다. 기록을 못 읽는 동안에는 점 셋의 시간처럼 숨긴다(.stale .flow). */
 const flow = document.createElement("time"); flow.className = "flow"; flow.append("");
+/** 흐르는 시간을 뺀다. 복사 단추가 그 안에 있었으면 지우지 않고 같은 줄의 제자리로 옮긴다(마우스가 단추 위에 있어도 그대로 눌린다). */
+function unflow() {
+  const row = flow.parentElement, had = flow.contains(copy);
+  flow.remove();
+  if (row?.isConnected && had) { spot(row).append(copy); dock(row); }
+}
 /** 마지막 생각이 얼마나 이어지고 있는지. 금방 지나가는 생각에는 안 띄운다. */
 function tick() {
   const at = chat?.since && drawn >= lines.length ? clockAt(lines, set.tools) : null;
@@ -281,9 +290,9 @@ function tick() {
   wait4();
   if (el.textContent === text && (row && ft ? flow.parentElement === row && flow.firstChild!.textContent === ft : !flow.isConnected)) return;
   const tall = list.scrollHeight;
-  if (!row || !ft) { if (flow.isConnected) { if (flow.contains(copy)) copy.remove(); flow.remove(); } }
+  if (!row || !ft) unflow();
   else {
-    if (flow.parentElement !== row) { if (flow.contains(copy)) copy.remove(); const before = row.querySelector(":scope > .copy, :scope > small, :scope > .dots"); if (before) before.before(flow); else row.append(flow); }
+    if (flow.parentElement !== row) { unflow(); const before = row.querySelector(":scope > .copy, :scope > small, :scope > .dots"); if (before) before.before(flow); else row.append(flow); }
     if (flow.firstChild!.textContent !== ft) { flow.firstChild!.textContent = ft; when(flow, chat!.since!, 0); }
   }
   if (el.textContent !== text) { el.textContent = text; if (text) when(el, chat!.since!, 0); }
@@ -645,6 +654,8 @@ const copy = document.createElement("button");
 let back: ReturnType<typeof setTimeout> | undefined;
 function face(done: boolean) { clearTimeout(back); copy.innerHTML = done ? CHECK : COPY; copy.title = copy.ariaLabel = done ? t.copied : t.copy; if (done) back = setTimeout(() => face(false), 1200); }
 copy.className = "copy"; face(false);
+/** 줄에서 복사 단추를 붙이는 자리. */
+const spot = (p: HTMLElement) => p.querySelector<HTMLElement>(".work:not(.open) > .dots") ?? p.querySelector<HTMLElement>(".work:not(.open) > time") ?? p.querySelector<HTMLElement>("em") ?? p.querySelector<HTMLElement>(".open span b:last-child") ?? p.querySelector<HTMLElement>("span") ?? p;
 list.addEventListener("pointerover", (e) => {
   if (failed) return;
   const p = (e.target as Element).closest<HTMLElement>("p[data-key]:not(.gap)");
@@ -660,7 +671,7 @@ list.addEventListener("pointerover", (e) => {
     else if (!folder.contains(e.target as Node)) folder.remove();
     return;
   }
-  if (set.copy && p && !p.contains(copy)) { face(false); (p.querySelector(".work:not(.open) > .dots") ?? p.querySelector(".work:not(.open) > time") ?? p.querySelector("em") ?? p.querySelector(".open span b:last-child") ?? p.querySelector("span") ?? p).append(copy); }
+  if (set.copy && p && !p.contains(copy)) { face(false); spot(p).append(copy); }
   // 폴더 아이콘은 마우스가 있는 파일 이름 바로 뒤에 겹쳐 띄운다.
   const name = (e.target as Element).closest(".file");
   if (name) { if (name.nextElementSibling !== folder) name.after(folder); }
