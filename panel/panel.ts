@@ -1,4 +1,4 @@
-import { dwell, evict, keep, sentences, share, sink, stick } from "../src/lines.ts";
+import { clockAt, dwell, evict, keep, sentences, share, sink, stick } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -75,7 +75,7 @@ function timeText(from: number, ms: number, live = false) { const s = spent(ms);
 function spent(ms = 0) { const s = Math.floor(ms / 1000); return s >= 5 ? t.span(Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60) : ""; }
 /** 끝난 생각이나 한 일 뒤에 걸린 시간을 적는다. */
 function stamp(p: HTMLElement, l: Line) {
-  const text = timeText(l.at ?? 0, l.ms ?? 0), had = p.querySelector<HTMLElement>(":scope > time");
+  const text = timeText(l.at ?? 0, l.ms ?? 0), had = p.querySelector<HTMLElement>(":scope > time:not(.flow)");
   if (!text) { had?.remove(); return; }
   if (had) { had.textContent = text; when(had, l.at!, l.at! + l.ms!); return; }
   const e = document.createElement("time"); e.textContent = text; when(e, l.at!, l.at! + l.ms!);
@@ -166,8 +166,9 @@ function fit(p: HTMLElement, l: Line) {
     return;
   }
   let n = 1; 
-  // 지금 하는 줄은 점 셋과 늘어나는 시간이 들어갈 자리를 미리 비운다.
-  const live = l.ms === undefined && chat?.state !== "done" && lines[lines.length - 1] === l, time = live ? `${set.clock ? hm(0) : t.span(0, 59, 59)}.....` : timeText(l.at ?? 0, l.ms ?? 0), space = room - (time ? ink.measureText(time).width + 8 : 0);
+  // 지금 하는 줄은 점 셋과 늘어나는 시간이 들어갈 자리를 미리 비운다. 도는 중에 사람이 보낸 글이 뒤에 와서 시간이 이 줄에 남는 동안도 같다.
+  const at = chat?.since ? clockAt(lines, set.tools) : null;
+  const live = l.ms === undefined && chat?.state !== "done" && (lines[lines.length - 1] === l || (typeof at === "number" && lines[at] === l)), time = live ? `${set.clock ? hm(0) : t.span(0, 59, 59)}.....` : timeText(l.at ?? 0, l.ms ?? 0), space = room - (time ? ink.measureText(time).width + 8 : 0);
   while (n < l.parts.length && ink.measureText(joinParts(l.parts.slice(-n - 1), l.more + l.parts.length - n - 1, t)).width <= space) n++;
   // 한 가지 일이 한 줄에 다 들어가면 펼칠 것이 없다.
   only(l.parts.length === 1 && !l.more && !l.parts[0]!.cut && ink.measureText(joinParts(l.parts, 0, t)).width <= space + 10);
@@ -279,13 +280,22 @@ function mark() {
 
 const dots = document.createElement("span");
 dots.className = "dots"; dots.setAttribute("aria-hidden", "true"); dots.innerHTML = "<i></i><i></i><i></i><time></time>";
+/** 도는 중에 사람이 보낸 글이 와도 도구 묶음 줄에서 흐르는 시간. 그 줄의 시간이 확정되면 stamp()가 따로 적고 이것은 뺀다. 복사 단추가 안에 붙을 수 있어 글은 첫 글자 마디만 바꾼다. */
+const flow = document.createElement("time"); flow.className = "flow"; flow.append("");
 /** 마지막 생각이 얼마나 이어지고 있는지. 금방 지나가는 생각에는 안 띄운다. */
 function tick() {
-  const el = dots.querySelector<HTMLElement>("time")!, s = dots.isConnected && chat?.since && drawn >= lines.length && (set.tools || lines[lines.length - 1]?.kind !== "work") ? Date.now() - chat.since : 0, text = timeText(chat?.since ?? 0, s, true);
+  const at = chat?.since && drawn >= lines.length ? clockAt(lines, set.tools) : null;
+  const el = dots.querySelector<HTMLElement>("time")!, s = dots.isConnected && at === "dots" ? Date.now() - chat!.since! : 0, text = timeText(chat?.since ?? 0, s, true);
+  const row = typeof at === "number" ? list.querySelector<HTMLElement>(`p.work[data-key="${CSS.escape(lines[at]!.key)}"]`) : null, ft = row ? timeText(chat!.since!, Date.now() - chat!.since!, true) : "";
   wait4();
-  if (el.textContent === text) return;
+  if (el.textContent === text && (row && ft ? flow.parentElement === row && flow.firstChild!.textContent === ft : !flow.isConnected)) return;
   const tall = list.scrollHeight;
-  el.textContent = text; if (text) when(el, chat!.since!, 0);
+  if (!row || !ft) { if (flow.isConnected) { if (flow.contains(copy)) copy.remove(); flow.remove(); } }
+  else {
+    if (flow.parentElement !== row) { if (flow.contains(copy)) copy.remove(); const before = row.querySelector(":scope > .copy, :scope > small, :scope > .dots"); if (before) before.before(flow); else row.append(flow); }
+    if (flow.firstChild!.textContent !== ft) { flow.firstChild!.textContent = ft; when(flow, chat!.since!, 0); }
+  }
+  if (el.textContent !== text) { el.textContent = text; if (text) when(el, chat!.since!, 0); }
   if (follow && list.scrollHeight !== tall) toBottom(false);
 }
 /** 지금 사람을 기다리는 중이면 맨 아래에 기다린 시간을 센다. 답을 보내면 기록에서 온 같은 줄로 바뀐다. */

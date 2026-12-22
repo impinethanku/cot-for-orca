@@ -5,6 +5,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "../src/files.ts";
+import * as lines from "../src/lines.ts";
+import { builder } from "../src/thoughts.ts";
 
 async function preview(bodies: string[], hidden: boolean) {
   const dir = mkdtempSync(join(tmpdir(), "cot69-"));
@@ -39,3 +41,35 @@ test("#1 자리 표시와 평범한 설명 글은 그대로 띄움", () => previ
   "Authorization: Bearer credentials",
   "Set Authorization = Bearer tokens.",
 ], false));
+
+// 흐르는 시간을 둘 곳: 줄 번호(그 도구 묶음 줄), "dots"(점 셋 옆), null(어디에도 안 띄움).
+const at = (l: { kind: string; ms?: number }[], tools: boolean) => (lines as any).clockAt(l, tools);
+const work = { kind: "work" }, ask = { kind: "ask" }, thought = { kind: "thought" };
+
+test("#2 도는 중에 사람 글이 오면 시간은 도구 묶음 줄에 남는다", () => {
+  assert.equal(at([thought, work, ask], true), 1);
+  assert.equal(at([work, ask, ask], true), 0);
+  assert.equal(at([work, ask], false), null);
+});
+
+test("#2 사람 글이 없거나 생각 중이면 지금과 같다", () => {
+  assert.equal(at([thought, work], true), "dots");
+  assert.equal(at([thought, work], false), null);
+  assert.equal(at([ask, work, thought], true), "dots");
+  assert.equal(at([ask, work, thought], false), "dots");
+});
+
+test("#2 차례가 끝나면 묶음의 시간이 확정된다", () => {
+  const b = builder("");
+  const turn = (done: number) => ({ item_id: "t", kind: "turn", lifecycle_state: done ? "completed" : "running", seen: 1000, done });
+  b.push(turn(0));
+  b.push({ item_id: "1", kind: "tool-call", name: "Bash", lifecycle_state: "running", seen: 2000 });
+  b.push({ item_id: "m", kind: "message", message_role: "user", typed: 1, lifecycle_state: "completed", seen: 3000, blocks: JSON.stringify([{ type: "text", text: "잠깐" }]) });
+  assert.deepEqual(b.now(), { since: 2000 });
+  const c = builder("");
+  c.push(turn(9000));
+  c.push({ item_id: "1", kind: "tool-call", name: "Bash", lifecycle_state: "completed", seen: 2000 });
+  c.push({ item_id: "m", kind: "message", message_role: "user", typed: 1, lifecycle_state: "completed", seen: 3000, blocks: JSON.stringify([{ type: "text", text: "잠깐" }]) });
+  assert.deepEqual(c.now(), { idle: 9000 });
+  assert.equal(c.out[0]!.ms, 7000);
+});

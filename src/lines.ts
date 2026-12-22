@@ -42,6 +42,17 @@ export function dwell(line: string, waiting: number, finished: boolean): number 
   return waiting > 12 ? 150 : waiting > 5 ? ms * 0.35 : waiting > 2 ? ms * 0.6 : ms;
 }
 
+/** 흐르는 시간(since)을 둘 곳. 도구 묶음이 도는 중에 사람이 보낸 글이 뒤에 오면 그 묶음 줄의 번호(도구 줄을 숨겼으면 null).
+ * 그 밖에는 지금처럼 점 셋 옆("dots")이고, 도구 줄을 숨겼는데 마지막 줄이 한 일이면 null. since가 있을 때만 부른다. */
+export function clockAt(lines: { kind: string; ms?: number }[], tools: boolean): number | "dots" | null {
+  let i = lines.length - 1;
+  while (i >= 0 && lines[i]!.kind === "ask") i--;
+  const l = lines[i];
+  if (l?.kind !== "work") return "dots";
+  if (i < lines.length - 1 && l.ms !== undefined) return "dots";
+  return !tools ? null : i < lines.length - 1 ? i : "dots";
+}
+
 /** take()가 같은 자리의 줄을 바꿔 넣은 뒤 맨 아래로 갈지. 따라가던 중(follow)은 줄이 길어지기 전에 잰 값을 받는다. 위로 올려 읽는 중이면 그대로 둔다. */
 export const stick = (follow: boolean, replaced: boolean) => follow && replaced;
 
