@@ -398,7 +398,7 @@ function take(next: Chat | null) {
   if (start > 0 && follow) { els.splice(0, start).forEach((e) => { folds.delete(e.dataset.key!); e.remove(); }); while (list.firstElementChild?.matches(".unfold")) list.firstElementChild.remove(); drawn -= start; toBottom(false); }
   else if (start > 0) lines = [...old.slice(0, start), ...lines];
   const from = follow ? 0 : start;
-  // 줄이 길어지면 맨 아래에서 멀어져 보이므로 바꾸기 전에 따라가던 중이었는지 잡아 둔다.
+  // 바꿔 넣은 뒤 맨 아래로 갈지는 따라가는 중인지로 정한다. follow는 scroll 이벤트와 누르기 처리에서만 바뀌고 이 안에서는 그대로다.
   const was = follow;
   let replaced = false;
   for (let i = 0; i < kept.length; i++) {
