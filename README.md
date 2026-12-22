@@ -199,6 +199,11 @@ Replace `<key>` with the plugin key shown by `orca plugin list`. For CoT, the ke
 
 Found a bug? Open an issue and paste **Copy debug info** from settings. It leaves out chat text, file names and error messages.
 
+## More for Orca
+
+- [Ask Me](https://github.com/impinethanku/ask-me-for-orca): answer your agents' questions from a small window
+- [Speak to Me](https://github.com/impinethanku/speak-to-me-for-orca): hear new replies read aloud
+
 ## Feedback
 
 If you find a bug or have a suggestion, please leave an [issue](https://github.com/impinethanku/cot-for-orca/issues).

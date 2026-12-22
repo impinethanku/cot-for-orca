@@ -223,6 +223,11 @@ orca plugin uninstall <key>
 
 버그를 찾으셨나요? 설정의 **오류 정보 복사**를 눌러 이슈에 붙여 주세요.
 
+## 다른 Orca 플러그인
+
+- [Ask Me](https://github.com/impinethanku/ask-me-for-orca): 에이전트의 질문을 작은 창으로 알려 줍니다
+- [Speak to Me](https://github.com/impinethanku/speak-to-me-for-orca): 새 답을 소리 내어 읽어 줍니다
+
 ## 의견
 
 버그를 찾았거나 제안 사항이 있으면 [이슈](https://github.com/impinethanku/cot-for-orca/issues)를 남겨 주세요.
