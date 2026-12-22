@@ -13,6 +13,11 @@ const SECRET_NAME = /token|secret|credential|password|passwd|[\\/]\.(ssh|aws|gnu
 // set("Authorization", "Bearer <토큰>")처럼 인자로 넘기거나 'Authorization' => 'Bearer <토큰>'으로 적은 것도 본다. 글 속의 "Authorization, Bearer ..."와 헷갈리지 않게 양쪽 다 따옴표(백틱 포함) 안일 때만.
 // 이름 없이 따옴표 안에 "Bearer <토큰>"만 있으면 토큰에 숫자가 있을 때만 본다("Bearer YOUR_ACCESS_TOKEN" 같은 자리 표시와 가르려고). config["apiKey"] = "<값>"처럼 대괄호로 대입한 것은 값이 따옴표 안일 때만 보고, <...>, ${...}, {{...}} 같은 자리 표시는 뺀다.
 const SECRET_TEXT = /-----BEGIN [A-Z ]*PRIVATE KEY|authorization["'`]?\]?\s*[:=]\s*["'`]?(?:bearer|basic|token)\s+[-A-Za-z0-9._~+/]{16,}|authorization["'`]\s*(?:,|=>)\s*["'`](?:bearer|basic|token)\s+[-A-Za-z0-9._~+/]{16,}|["'`]bearer\s+(?=[-A-Za-z0-9._~+/]*\d)[-A-Za-z0-9._~+/]{16,}=*["'`]|(?:api[_-]?key|(?:access|private|secret)[_-]?key|secret|token|passw(?:or)?d)["'`]\]\s*=\s*["'`][^\s"'`<>{}$]{8,}["'`]|(api[_-]?key|(access|private|secret)[_-]?key|secret|token|passw(or)?d|authorization|bearer)["'?]?\s*(:(?:[^=;{}]|=>|\{[^{}]{0,200}\}){1,160}=(?!>)|[:=])\s*["'`]?[^\s"'`]{8,}|\b(sk|ghp|gho|xox[bp]|AKIA)[-_A-Za-z0-9]{16,}/i;
+// Authorization 뒤의 16자보다 짧은 값(위 SECRET_TEXT는 16자부터 본다). 8자부터, 숫자나 끝의 =이 있거나 소문자 뒤에 대문자가 오면 값으로 본다("Bearer token", "Basic authentication" 같은 글과 가르려고).
+// 대소문자를 가려야 해서 값은 따로 본다(SECRET_TEXT는 대소문자를 가리지 않는다).
+const SHORT_AUTH = /authorization["'`]?\]?\s*[:=]\s*["'`]?(?:bearer|basic|token)\s+([-A-Za-z0-9._~+/]{8,}=*)|authorization["'`]\s*(?:,|=>)\s*["'`](?:bearer|basic|token)\s+([-A-Za-z0-9._~+/]{8,}=*)/gi;
+const SHORT_VALUE = /\d|[a-z][A-Z]|=$/;
+const secret = (all: string) => SECRET_TEXT.test(all) || [...all.matchAll(SHORT_AUTH)].some((m) => SHORT_VALUE.test(m[1] ?? m[2] ?? ""));
 // 여는 것만으로 실행되지 않는 종류만 기본 앱으로 연다. 스크립트 같은 나머지는 폴더에서 보여 준다.
 const SAFE = new Set(".png .jpg .jpeg .webp .gif .bmp .avif .pdf .md .txt .log .json .jsonl .csv .tsv .yaml .yml .docx .xlsx .pptx .mp4 .mov .webm .mp3 .wav .glb .blend".split(" "));
 const CHUNK = 540_000, MAX = 16 * 1024 * 1024, PIXELS = 40_000_000;
@@ -83,7 +88,7 @@ export async function text(path: unknown): Promise<string | null> {
     if (buffer.subarray(0, bytesRead).includes(0)) return null;
     // stream: 4KB 끝에서 잘린 글자는 버리고, UTF-8이 아니면 깨진 글 대신 안 띄운다.
     const all = new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, bytesRead), { stream: true });
-    return SECRET_TEXT.test(all) ? null : all.split(/\r?\n/).slice(0, 10).map((l) => l.slice(0, 160)).join("\n").trimEnd() || null;
+    return secret(all) ? null : all.split(/\r?\n/).slice(0, 10).map((l) => l.slice(0, 160)).join("\n").trimEnd() || null;
   });
 }
 
