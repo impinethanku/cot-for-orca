@@ -127,8 +127,8 @@ export function stateOf(rows: Row[], turn = rows.findLast((r) => r.kind === "tur
 const BOT_MAX = 64 * 1024;
 /** 이만큼 안에 bot.json을 못 읽으면 더 기다리지 않는다(밀리초). */
 const BOT_WAIT = 300;
-/** 폴더마다 읽는 중인 bot.json과 마지막으로 읽은 이름. */
-const reading = new Map<string, Promise<string>>(), named = new Map<string, string>();
+/** 폴더마다 읽는 중인 bot.json과 마지막으로 읽은 이름. late는 이미 한 번 wait를 넘긴 읽기(끝날 때까지 다시 기다리지 않는다). */
+const reading = new Map<string, Promise<string>>(), named = new Map<string, string>(), late = new WeakSet<Promise<string>>();
 /** 읽은 이름이 앞서 준 이름과 달랐던 횟수. 갱신 번호에 넣어, 늦게 끝난 읽기의 이름이 새 기록 없이도 다음 확인에서 화면에 간다. */
 let renamed = 0;
 /** bot.json의 이름. 채팅을 오래 막지 않게 wait 안에 못 읽으면 그 폴더에서 마지막으로 읽은 이름을, 없으면 빈 이름(provider 이름으로 보임)을 주고, 읽기는 뒤에서 마저 한다.
@@ -148,9 +148,12 @@ export async function botName(dir: unknown, read: (dir: string) => Promise<strin
     reading.set(key, p);
     void p.finally(() => reading.delete(key));
   }
+  // 끊긴 네트워크 폴더처럼 끝나지 않는 읽기가 있으면 화면 갱신마다 wait를 다 쓰지 않고 마지막 이름을 바로 준다. 그 읽기가 끝나면 다음 읽기는 다시 기다린다.
+  if (late.has(p)) return named.get(key) ?? "";
+  const reader = p;
   let cap: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<string>((done) => { cap = setTimeout(() => done(named.get(key) ?? ""), wait); });
-  try { return await Promise.race([p, late]); } finally { clearTimeout(cap); }
+  const over = new Promise<string>((done) => { cap = setTimeout(() => { late.add(reader); done(named.get(key) ?? ""); }, wait); });
+  try { return await Promise.race([p, over]); } finally { clearTimeout(cap); }
 }
 /** 이 컴퓨터의 보통 파일이고 작을 때만 읽는다. 링크는 실제 위치로 보고, 장치나 파이프는 건너뛴다. 일부러 안 읽거나, 폴더는 읽히는데 bot.json이 없거나, name이 없으면 빈 이름.
  * 잠깐 못 읽었으면(ENOENT가 아닌 파일 오류, 반만 적힌 JSON, 폴더에도 닿지 않음) undefined: 앞서 읽은 이름을 지킨다. */

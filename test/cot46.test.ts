@@ -64,3 +64,15 @@ test("ㄷ 이름이 정말 없어지거나 바뀌면 따라간다", async () => 
   writeFileSync(join(d, "bot.json"), '{"name":"봇"}'); assert.equal(await botName(d), "봇");
   rmSync(join(d, "bot.json")); assert.equal(await botName(d), "");
 });
+
+test("ㄹ 끝나지 않은 읽기가 있으면 다시 기다리지 않고, 나중에 읽히면 이름이 온다", async () => {
+  let calls = 0, finish!: (name: string) => void;
+  const slow = () => { calls++; return new Promise<string>((done) => { finish = done; }); };
+  assert.equal(await botName("/cot46/hung", slow, 50), "");
+  const start = performance.now();
+  for (let i = 0; i < 3; i++) assert.equal(await botName("/cot46/hung", slow, 2000), "");
+  assert.ok(performance.now() - start < 1000, `다시 기다림: ${Math.round(performance.now() - start)}ms`);
+  assert.equal(calls, 1);
+  finish("늦은 봇"); await new Promise((r) => setTimeout(r));
+  assert.equal(await botName("/cot46/hung", async () => "늦은 봇", 50), "늦은 봇");
+});
