@@ -406,12 +406,18 @@ let rest = 0, again = false, eager = 0;
 async function poll(calm = false) {
   if (busy) { again ||= !calm; return; }
   if (document.hidden || (calm && (performance.now() < rest || holding()))) return;
-  const start = performance.now();
+  let start = performance.now();
   busy = true;
   try {
     const r = (await orca.plugin.request("read", (chat ? { id: chat.id, rev: chat.rev, limit, keep: set.keep } : { limit, keep: set.keep }) as never)) as { same?: true; why?: Why; chat?: Chat };
     // 펼쳐 둔 줄의 원문은 다시 그리기 전에 받는다. 그린 뒤에 받으면 그사이 줄이 한 줄로 줄어 화면이 튄다.
-    if (r.chat && r.chat.id === chat?.id && r.chat.epoch === chat.epoch) await load(r.chat.items.flatMap((i) => (opened.has(i.id) ? (i.parts ?? []).flatMap((x) => x.cut ?? []) : []))).catch(report);
+    // 0.5초 안에 안 오면 새로 고침을 미루지 않는다. 늦은 원문은 그 줄을 그릴 때의 load가 채운다. 기다린 시간은 쉬는 시간 계산에서 뺀다.
+    if (r.chat && r.chat.id === chat?.id && r.chat.epoch === chat.epoch) {
+      const originals = load(r.chat.items.flatMap((i) => (opened.has(i.id) ? (i.parts ?? []).flatMap((x) => x.cut ?? []) : []))).catch(report), from = performance.now();
+      let cap: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([originals, new Promise((done) => { cap = setTimeout(done, 500); })]);
+      clearTimeout(cap); start += performance.now() - from;
+    }
     if (r.chat) take(r.chat);
     else if (r.why && (chat || r.why !== why)) { if (r.why === "format") report("format"); why = r.why; if (chat) take(null); else redraw(); }
     if (failed) { fail(false); mark(); }
