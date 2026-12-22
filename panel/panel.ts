@@ -380,7 +380,7 @@ function take(next: Chat | null) {
   for (let i = 0; i < kept.length; i++) {
     const at = from + i, a = old[start + i]!, b = lines[at];
     if (!b || b.key !== a.key) { redraw(); if (follow) toBottom(false); return; }
-    if (b.text !== a.text || b.parts.some((x, n) => x.file !== a.parts[n]?.file || x.bad !== a.parts[n]?.bad)) { const e = element(b, false); if (els[at]?.classList.contains("now")) e.classList.add("now"); els[at]?.replaceWith(e); }
+    if (b.text !== a.text || b.parts.some((x, n) => x.file !== a.parts[n]?.file || x.bad !== a.parts[n]?.bad || x.cut !== a.parts[n]?.cut)) { const e = element(b, false); if (els[at]?.classList.contains("now")) e.classList.add("now"); els[at]?.replaceWith(e); }
     else if (b.ms !== a.ms && els[at]) { if (b.kind === "work") fit(els[at]!, b); stamp(els[at]!, b); }
   }
   if (timer === undefined) play(); else mark();
@@ -410,6 +410,8 @@ async function poll(calm = false) {
   busy = true;
   try {
     const r = (await orca.plugin.request("read", (chat ? { id: chat.id, rev: chat.rev, limit, keep: set.keep } : { limit, keep: set.keep }) as never)) as { same?: true; why?: Why; chat?: Chat };
+    // 펼쳐 둔 줄의 원문은 다시 그리기 전에 받는다. 그린 뒤에 받으면 그사이 줄이 한 줄로 줄어 화면이 튄다.
+    if (r.chat && r.chat.id === chat?.id && r.chat.epoch === chat.epoch) await load(r.chat.items.flatMap((i) => (opened.has(i.id) ? (i.parts ?? []).flatMap((x) => x.cut ?? []) : []))).catch(report);
     if (r.chat) take(r.chat);
     else if (r.why && (chat || r.why !== why)) { if (r.why === "format") report("format"); why = r.why; if (chat) take(null); else redraw(); }
     if (failed) { fail(false); mark(); }
