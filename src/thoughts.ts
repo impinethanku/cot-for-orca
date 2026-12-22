@@ -120,9 +120,29 @@ export function stateOf(rows: Row[], turn = rows.findLast((r) => r.kind === "tur
 
 /** bot.json은 이름 하나와 몇 가지 설정이라 이만하면 넉넉하다. 이보다 크면 읽지 않는다(아주 큰 파일에 워커가 멈추지 않게). */
 const BOT_MAX = 64 * 1024;
-/** 이 컴퓨터의 보통 파일이고 작을 때만 읽는다. 링크는 실제 위치로 보고, 장치나 파이프, 네트워크 경로는 건너뛴다. 못 읽으면 빈 이름. */
-async function botName(dir: unknown): Promise<string> {
-  const p = dir ? await real(join(String(dir), "bot.json")).catch(() => null) : null;
+/** 이만큼 안에 bot.json을 못 읽으면 더 기다리지 않는다(밀리초). */
+const BOT_WAIT = 300;
+/** 폴더마다 읽는 중인 bot.json과 마지막으로 읽은 이름. */
+const reading = new Map<string, Promise<string>>(), named = new Map<string, string>();
+/** bot.json의 이름. 채팅을 오래 막지 않게 wait 안에 못 읽으면 그 폴더에서 마지막으로 읽은 이름을, 없으면 빈 이름(provider 이름으로 보임)을 주고, 읽기는 뒤에서 마저 한다.
+ * 앞의 읽기가 안 끝난 폴더는 새로 읽지 않는다(끊긴 네트워크 폴더에 늦은 읽기가 매번 쌓이지 않게).
+ * 윈도우의 네트워크 경로는 local()이 건너뛰지만, 맥과 리눅스의 네트워크 폴더(/Volumes의 공유, NFS)는 보통 폴더와 확실히 가를 간단한 방법이 없어 그대로 읽는다. */
+export async function botName(dir: unknown, read = readBot, wait = BOT_WAIT): Promise<string> {
+  if (!dir) return "";
+  const key = String(dir);
+  let p = reading.get(key);
+  if (!p) {
+    p = read(key).catch(() => "").then((name) => { named.set(key, name); return name; });
+    reading.set(key, p);
+    void p.finally(() => reading.delete(key));
+  }
+  let cap: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<string>((done) => { cap = setTimeout(() => done(named.get(key) ?? ""), wait); });
+  try { return await Promise.race([p, late]); } finally { clearTimeout(cap); }
+}
+/** 이 컴퓨터의 보통 파일이고 작을 때만 읽는다. 링크는 실제 위치로 보고, 장치나 파이프는 건너뛴다. 못 읽으면 빈 이름. */
+async function readBot(dir: string): Promise<string> {
+  const p = await real(join(dir, "bot.json")).catch(() => null);
   if (!p) return "";
   return (await withFile(p, async (f, size) => {
     if (size > BOT_MAX) return null;

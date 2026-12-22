@@ -10,7 +10,7 @@ import { joinParts, type Item } from "../src/parts.ts";
 import { strings } from "../src/strings.ts";
 import { kind } from "../src/safe.ts";
 import { toMarkdown } from "../src/export.ts";
-import { builder, stateOf, toItems, workPart } from "../src/thoughts.ts";
+import { botName, builder, stateOf, toItems, workPart } from "../src/thoughts.ts";
 
 const ko = strings("ko-KR"), txt = (i: Item) => i.parts ? joinParts(i.parts, i.more ?? 0, ko) : i.text;
 const msg = (id: string, role: string, text: string, state = "completed") => ({ item_id: id, kind: "message", message_role: role, lifecycle_state: state, blocks: JSON.stringify([{ type: "text", text }]) });
@@ -194,4 +194,26 @@ test("오류 정보에는 정해 둔 종류 이름만", () => {
   const errs = [new Error("Failed to parse secret-report.md"), new SyntaxError("Unexpected token my-private-chat-text in JSON"), new ReferenceError("accountToken_123secret is not defined"), Object.assign(new Error("open C:\\Users\\kim\\비밀 계획.md"), { name: "plan v2 final" }), Object.assign(new Error("x"), { code: "rate_limited" }), Object.assign(new Error("x"), { code: "accountToken_123secret" }), "비밀 계획", null, { name: { toString: () => "secret-report.md" } }];
   const out = errs.map(kind); assert.deepEqual(out, ["Error", "SyntaxError", "ReferenceError", "Error", "Error (rate_limited)", "Error", "Error", "Error", "Error"]);
   for (const w of leak) assert.ok(!out.join(" ").includes(w), w);
+});
+test("bot.json을 빨리 못 읽으면 기다리지 않고, 늦은 읽기는 폴더마다 하나만", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cot-"));
+  try {
+    writeFileSync(join(dir, "bot.json"), JSON.stringify({ name: "봇" }));
+    assert.equal(await botName(dir), "봇");
+    assert.equal(await botName(join(dir, "none")), ""); assert.equal(await botName(""), "");
+  } finally { rmSync(dir, { recursive: true }); }
+  // 느린 네트워크 폴더 대신 늦게 끝나는 읽기를 넣는다.
+  let calls = 0, finish!: (name: string) => void;
+  const slow = () => { calls++; return new Promise<string>((done) => { finish = done; }); };
+  const start = performance.now();
+  assert.equal(await botName("/slow/a", slow, 50), "");
+  assert.equal(await botName("/slow/a", slow, 50), "");
+  assert.ok(performance.now() - start < 1000);
+  // 앞의 읽기가 안 끝났으면 새로 읽지 않는다.
+  assert.equal(calls, 1);
+  finish("늦은 봇"); await new Promise((r) => setTimeout(r));
+  // 끝난 뒤에는 다시 읽고, 또 늦으면 마지막으로 읽은 이름을 쓴다(이름이 provider와 번갈아 바뀌지 않게).
+  assert.equal(await botName("/slow/a", slow, 50), "늦은 봇"); assert.equal(calls, 2);
+  finish("새 이름"); await new Promise((r) => setTimeout(r));
+  assert.equal(await botName("/slow/a", async () => "빠른 봇", 50), "빠른 봇");
 });
