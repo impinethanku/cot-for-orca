@@ -76,3 +76,24 @@ test("ㄹ 끝나지 않은 읽기가 있으면 다시 기다리지 않고, 나�
   finish("늦은 봇"); await new Promise((r) => setTimeout(r));
   assert.equal(await botName("/cot46/hung", async () => "늦은 봇", 50), "늦은 봇");
 });
+
+// ㅁ. 도는 도구 묶음의 걸린 시간.
+const M = 60_000, T = 1e12, at = (r: object, m: number, done?: number) => ({ ...r, seen: T + m * M, ...(done !== undefined && { done: T + done * M }) }) as any;
+const turn = (done?: number) => at({ item_id: "t", kind: "turn", lifecycle_state: done === undefined ? "running" : "completed" }, 0, done);
+const tool = (id: string, state: string, m: number) => at({ item_id: id, kind: "tool-call", name: "Bash", command: `echo ${id}`, lifecycle_state: state }, m);
+/** 차례가 도는 중에 온 글. typed=1은 사람이 보낸 글(목록에 보임), 0은 다른 봇의 메일(안 보임). */
+const mail = (id: string, typed: number, m: number) => at({ item_id: id, kind: "message", message_role: "user", lifecycle_state: "completed", ask: id, typed }, m);
+const run = (rows: any[]) => { const b = builder(); rows.forEach(b.push); const now = b.now(); return [b.out.map((i) => [i.kind, i.ms === undefined ? null : i.ms / M]), now]; };
+for (const [who, typed] of [["사람이 보낸 글", 1], ["봇 메일", 0]] as const) {
+  const ask = typed ? [["ask", null]] : [];
+  test(`ㅁ 도구가 도는 중에 온 ${who}은 걸린 시간을 멈추지 않는다`, () => {
+    assert.deepEqual(run([turn(), tool("1", "running", 1), mail("m", typed, 5)]), [[["work", null], ...ask], { since: T + M }]);
+  });
+  // 끝난 도구(completed)로 다시 읽어도 같은 시간이어야 한다.
+  for (const state of ["running", "completed"]) test(`ㅁ ${who} 뒤에 새 도구가 시작되면 앞 묶음은 그때까지(${state})`, () => {
+    assert.deepEqual(run([turn(), tool("1", state, 1), mail("m", typed, 5), tool("2", "running", 6)]), [[["work", 5], ...ask, ["work", null]], { since: T + 6 * M }]);
+  });
+  test(`ㅁ ${who} 뒤에 차례가 끝나면 끝까지`, () => {
+    assert.deepEqual(run([turn(10), tool("1", "completed", 1), mail("m", typed, 5)]), [[["work", 9], ...ask], { idle: T + 10 * M }]);
+  });
+}

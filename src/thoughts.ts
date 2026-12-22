@@ -56,7 +56,8 @@ export function builder(cwd = "", whole = false) {
   let turn = false, work: Item | null = null, any = false;
   const add = (it: Omit<Item, "turn">) => { const full = { ...it, turn }; out.push(full); turn = false; any = true; return full; };
   // open은 아직 끝나지 않은 생각이나 한 일 묶음과 그 시작 시각. idle은 사람을 기다리기 시작한 시각(0이면 일하는 중). end는 지금 차례가 끝난 시각(0이면 도는 중).
-  let open: { it: Item; at: number } | null = null, idle = 0, end = 0, seen = 0;
+  // live는 끝난 시각 없이 도는 차례를 읽은 뒤(그 차례가 끝나기 전).
+  let open: { it: Item; at: number } | null = null, idle = 0, end = 0, seen = 0, live = false;
   // 잘라 보낸 한 일의 원문. 같은 줄인지 원문으로 가린다. 화면으로 가는 Item에는 싣지 않는다.
   const origin = new WeakMap<Part, string>();
   const close = (at: number) => { if (open && at > open.at) { open.it.at = open.at; open.it.ms = at - open.at; } open = null; };
@@ -71,8 +72,10 @@ export function builder(cwd = "", whole = false) {
     // 짧게 기다렸어도 그 앞뒤의 일은 따로 묶는다. 한 묶음에 시작과 걸린 시간이 하나뿐이라 앞의 시간이 지워진다.
     if (idle && seen > idle) work = null;
     idle = 0;
-    if (r.kind !== "tool-call" || !work || !open) close(seen);
-    if (r.kind === "turn") end = Number(r.done) || 0;
+    // 차례가 도는 중에 온 글(사람이 보탠 글과 다른 봇의 메일)은 도는 한 일 묶음의 시계를 닫지 않는다. 그 묶음은 다음 일이 시작되거나 차례가 끝날 때 닫는다.
+    const during = r.kind === "message" && r.message_role === "user" && open?.it.kind === "work" && (end ? seen < end : live);
+    if (!during && (r.kind !== "tool-call" || !work || !open)) close(seen);
+    if (r.kind === "turn") { end = Number(r.done) || 0; live = !end && r.lifecycle_state === "running"; }
   };
   const push = (r: Row) => {
     clock(r);
