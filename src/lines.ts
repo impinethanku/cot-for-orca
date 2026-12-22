@@ -55,6 +55,10 @@ export function clockAt(lines: { kind: string; ms?: number }[], tools: boolean):
   return !tools ? null : i < lines.length - 1 ? i : "dots";
 }
 
+/** 도구 줄에서 보이는 일의 수를 셀 때 비워 둘 시간 자리. 끝난 줄은 적힌 시간("time"), 지금 도는 마지막 줄은 점 셋과 늘어나는 시간("dots").
+ * 도는 중에 사람이 보낸 글이 뒤에 와서 흐르는 시간만 그 줄에 남은 동안(flow)은 비우지 않는다("none"). 시간이 없던 때보다 일이 덜 보이지 않게 하고, 자리가 모자라면 글 끝이 말줄임으로 잘린다. */
+export const reserve = (live: boolean, flow: boolean): "time" | "dots" | "none" => (!live ? "time" : flow ? "none" : "dots");
+
 /** take()가 같은 자리의 줄을 바꿔 넣은 뒤 맨 아래로 갈지. 따라가던 중(follow)은 줄이 길어지기 전에 잰 값을 받는다. 위로 올려 읽는 중이면 그대로 둔다. */
 export const stick = (follow: boolean, replaced: boolean) => follow && replaced;
 

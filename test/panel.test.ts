@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evict, pull, settle, share, sink, stick } from "../src/lines.ts";
+import { evict, pull, reserve, settle, share, sink, stick } from "../src/lines.ts";
 import type { Texts } from "../src/thoughts.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
@@ -66,4 +66,12 @@ test("크기 한도에 걸려 끊겨도 끝까지 받은 원문은 남기고 반
   kept.clear();
   assert.equal(await pull(ask, (k, v) => { kept.set(k, v); }, () => false, 100), true);
   assert.deepEqual([...kept], [["k1", "aaaa"], ["k2", "bb"], ["k3", "c"]]);
+});
+test("흐르는 시간만 남은 도구 줄은 일의 수를 셀 때 시간 자리를 비우지 않음", () => {
+  // 도는 중에 사람이 보낸 글이 뒤에 와서 시간이 도구 줄에 남는 동안: 점 셋은 그 줄에 없고, 시간이 없던 때보다 일이 덜 보이면 안 된다.
+  assert.equal(reserve(true, true), "none");
+  // 사람 글이 없는 지금 도는 줄(점 셋이 그 줄에 있음)과 끝난 줄은 지금과 같다.
+  assert.equal(reserve(true, false), "dots");
+  assert.equal(reserve(false, false), "time");
+  assert.equal(reserve(false, true), "time");
 });

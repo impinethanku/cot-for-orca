@@ -1,4 +1,4 @@
-import { clockAt, dwell, evict, keep, pull, sentences, settle, share, sink, stick } from "../src/lines.ts";
+import { clockAt, dwell, evict, keep, pull, reserve, sentences, settle, share, sink, stick } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -160,12 +160,13 @@ function fit(p: HTMLElement, l: Line) {
     return;
   }
   let n = 1; 
-  // 지금 하는 줄은 점 셋과 늘어나는 시간이 들어갈 자리를 미리 비운다. 도는 중에 사람이 보낸 글이 뒤에 와서 시간이 이 줄에 남는 동안도 같다.
-  const at = chat?.since ? clockAt(lines, set.tools) : null;
-  const live = l.ms === undefined && chat?.state !== "done" && (lines[lines.length - 1] === l || (typeof at === "number" && lines[at] === l)), time = live ? `${set.clock ? hm(0) : t.span(0, 59, 59)}.....` : timeText(l.at ?? 0, l.ms ?? 0), space = room - (time ? ink.measureText(time).width + 8 : 0);
+  // 지금 하는 줄은 점 셋과 늘어나는 시간이 들어갈 자리를 미리 비운다. 도는 중에 사람이 보낸 글이 뒤에 와서 시간만 이 줄에 남는 동안은 일의 수를 셀 때 비우지 않는다(reserve).
+  const at = chat?.since ? clockAt(lines, set.tools) : null, flowing = typeof at === "number" && lines[at] === l;
+  const live = l.ms === undefined && chat?.state !== "done" && (lines[lines.length - 1] === l || flowing), how = reserve(live, flowing), running = set.clock ? hm(0) : t.span(0, 59, 59);
+  const time = how === "time" ? timeText(l.at ?? 0, l.ms ?? 0) : how === "dots" ? `${running}.....` : running, wide = time ? ink.measureText(time).width + 8 : 0, space = room - (how === "none" ? 0 : wide);
   while (n < l.parts.length && ink.measureText(joinParts(l.parts.slice(-n - 1), l.more + l.parts.length - n - 1, t)).width <= space) n++;
-  // 한 가지 일이 한 줄에 다 들어가면 펼칠 것이 없다.
-  only(l.parts.length === 1 && !l.more && !l.parts[0]!.cut && ink.measureText(joinParts(l.parts, 0, t)).width <= space + 10);
+  // 한 가지 일이 한 줄에 다 들어가면 펼칠 것이 없다(시간 옆에서 말줄임으로 잘리면 펼칠 수 있게 시간 자리는 뺀다).
+  only(l.parts.length === 1 && !l.more && !l.parts[0]!.cut && ink.measureText(joinParts(l.parts, 0, t)).width <= room - wide + 10);
   const shown = l.parts.slice(-n), rest = l.more + l.parts.length - n, span = p.querySelector("span")!;
   span.replaceChildren(); span.title = l.text;
   shown.forEach((part, i) => {
