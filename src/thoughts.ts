@@ -159,17 +159,20 @@ export async function botName(dir: unknown, read: (dir: string) => Promise<strin
   try { return await Promise.race([p, over]); } finally { clearTimeout(cap); }
 }
 /** 이 컴퓨터의 보통 파일이고 작을 때만 읽는다. 링크는 실제 위치로 보고, 장치나 파이프는 건너뛴다. 일부러 안 읽거나, 폴더는 읽히는데 bot.json이 없거나, name이 없으면 빈 이름.
- * 잠깐 못 읽었으면(ENOENT가 아닌 파일 오류, 반만 적힌 JSON, 폴더에도 닿지 않음) undefined: 앞서 읽은 이름을 지킨다. */
+ * 잠깐 못 읽었으면(ENOENT가 아닌 파일 오류, 반만 적힌 JSON, 저장 중이라 빈 파일, 폴더에도 닿지 않음) undefined: 앞서 읽은 이름을 지킨다. */
 async function readBot(dir: string): Promise<string | undefined> {
   const missed = async (e: unknown) => ((e as { code?: unknown } | null)?.code === "ENOENT" && await stat(dir).then((s) => s.isDirectory(), () => false) ? "" : undefined);
   try {
     const p = await real(join(dir, "bot.json"), true);
     if (!p) return "";
-    return (await withFile(p, async (f, size) => {
-      if (size > BOT_MAX) return null;
+    const name = await withFile(p, async (f, size) => {
+      if (size > BOT_MAX) return "";
       const { buffer, bytesRead } = await f.read(Buffer.alloc(size), 0, size, 0);
       return String(JSON.parse(buffer.toString("utf8", 0, bytesRead))?.name ?? "");
-    }, true)) ?? "";
+    }, true);
+    // withFile은 빈 파일에 use를 부르지 않는다. 비우고 다시 쓰는 저장 중의 빈 파일은 반만 적힌 JSON처럼 앞서 읽은 이름을 지킨다.
+    if (name === null) return await stat(p).then((s) => (s.isFile() && !s.size ? undefined : ""), missed);
+    return name;
   } catch (e) { return missed(e); }
 }
 
