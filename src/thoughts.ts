@@ -1,4 +1,5 @@
 /** 채팅 하나의 기록에서 생각, 도구 묶음, 질문, 답변 끝을 화면용 줄로 만든다. DB는 읽기만 한다. */
+import { stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { chats, type Row } from "./records.ts";
 import { real, withFile } from "./files.ts";
@@ -133,12 +134,17 @@ let renamed = 0;
 /** bot.json의 이름. 채팅을 오래 막지 않게 wait 안에 못 읽으면 그 폴더에서 마지막으로 읽은 이름을, 없으면 빈 이름(provider 이름으로 보임)을 주고, 읽기는 뒤에서 마저 한다.
  * 앞의 읽기가 안 끝난 폴더는 새로 읽지 않는다(끊긴 네트워크 폴더에 늦은 읽기가 매번 쌓이지 않게).
  * 윈도우의 네트워크 경로는 local()이 건너뛰지만, 맥과 리눅스의 네트워크 폴더(/Volumes의 공유, NFS)는 보통 폴더와 확실히 가를 간단한 방법이 없어 그대로 읽는다. */
-export async function botName(dir: unknown, read = readBot, wait = BOT_WAIT): Promise<string> {
+export async function botName(dir: unknown, read: (dir: string) => Promise<string | undefined> = readBot, wait = BOT_WAIT): Promise<string> {
   if (!dir) return "";
   const key = String(dir);
   let p = reading.get(key);
   if (!p) {
-    p = read(key).catch(() => "").then((name) => { if (name !== (named.get(key) ?? "")) renamed++; named.set(key, name); return name; });
+    // 잠깐 못 읽었으면(undefined나 실패) 앞서 읽은 이름을 지킨다. 이름이 정말 바뀐 때만 renamed가 오른다.
+    p = read(key).catch(() => undefined).then((name) => {
+      if (name === undefined) return named.get(key) ?? "";
+      if (name !== (named.get(key) ?? "")) renamed++;
+      named.set(key, name); return name;
+    });
     reading.set(key, p);
     void p.finally(() => reading.delete(key));
   }
@@ -146,15 +152,19 @@ export async function botName(dir: unknown, read = readBot, wait = BOT_WAIT): Pr
   const late = new Promise<string>((done) => { cap = setTimeout(() => done(named.get(key) ?? ""), wait); });
   try { return await Promise.race([p, late]); } finally { clearTimeout(cap); }
 }
-/** 이 컴퓨터의 보통 파일이고 작을 때만 읽는다. 링크는 실제 위치로 보고, 장치나 파이프는 건너뛴다. 못 읽으면 빈 이름. */
-async function readBot(dir: string): Promise<string> {
-  const p = await real(join(dir, "bot.json")).catch(() => null);
-  if (!p) return "";
-  return (await withFile(p, async (f, size) => {
-    if (size > BOT_MAX) return null;
-    const { buffer, bytesRead } = await f.read(Buffer.alloc(size), 0, size, 0);
-    return String(JSON.parse(buffer.toString("utf8", 0, bytesRead)).name ?? "");
-  })) ?? "";
+/** 이 컴퓨터의 보통 파일이고 작을 때만 읽는다. 링크는 실제 위치로 보고, 장치나 파이프는 건너뛴다. 일부러 안 읽거나, 폴더는 읽히는데 bot.json이 없거나, name이 없으면 빈 이름.
+ * 잠깐 못 읽었으면(ENOENT가 아닌 파일 오류, 반만 적힌 JSON, 폴더에도 닿지 않음) undefined: 앞서 읽은 이름을 지킨다. */
+async function readBot(dir: string): Promise<string | undefined> {
+  const missed = async (e: unknown) => ((e as { code?: unknown } | null)?.code === "ENOENT" && await stat(dir).then((s) => s.isDirectory(), () => false) ? "" : undefined);
+  try {
+    const p = await real(join(dir, "bot.json"), true);
+    if (!p) return "";
+    return (await withFile(p, async (f, size) => {
+      if (size > BOT_MAX) return null;
+      const { buffer, bytesRead } = await f.read(Buffer.alloc(size), 0, size, 0);
+      return String(JSON.parse(buffer.toString("utf8", 0, bytesRead))?.name ?? "");
+    }, true)) ?? "";
+  } catch (e) { return missed(e); }
 }
 
 /** 바뀌었는지만 싸게 확인. */

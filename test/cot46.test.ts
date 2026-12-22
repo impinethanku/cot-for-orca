@@ -35,3 +35,32 @@ test("ㄱ 원문 키가 30개를 넘어도 이어 받아 모두 온다", async (
   assert.deepEqual(Object.keys(got), keys);
   assert.equal(got.k69, "echo 69\necho end");
 });
+
+test("ㄷ 잠깐 못 읽어도 앞서 읽은 이름을 지킨다(파일이 잠겨 있음)", async () => {
+  const d = folder("busy", '{"name":"봇"}');
+  assert.equal(await botName(d), "봇");
+  const real = fs.realpath;
+  fs.realpath = (async () => { throw Object.assign(new Error("busy"), { code: "EBUSY" }); }) as never; syncBuiltinESMExports();
+  try { assert.equal(await botName(d), "봇"); } finally { fs.realpath = real; syncBuiltinESMExports(); }
+});
+test("ㄷ 잠깐 못 읽어도 앞서 읽은 이름을 지킨다(저장 중이라 반만 적힘)", async () => {
+  const d = folder("half", '{"name":"봇"}');
+  assert.equal(await botName(d), "봇");
+  writeFileSync(join(d, "bot.json"), '{"na');
+  assert.equal(await botName(d), "봇");
+});
+test("ㄷ 폴더에 닿지 않으면(끊긴 드라이브) 앞서 읽은 이름을 지킨다", async () => {
+  const d = folder("gone", '{"name":"봇"}');
+  assert.equal(await botName(d), "봇");
+  renameSync(d, `${d}-away`);
+  assert.equal(await botName(d), "봇");
+});
+// 아래는 고치기 전에도 통과한다. 고친 뒤에도 통과해야 한다.
+test("ㄷ 이름이 정말 없어지거나 바뀌면 따라간다", async () => {
+  const d = folder("real", '{"name":"봇"}');
+  assert.equal(await botName(d), "봇");
+  writeFileSync(join(d, "bot.json"), '{"name":"새 이름"}'); assert.equal(await botName(d), "새 이름");
+  writeFileSync(join(d, "bot.json"), "{}"); assert.equal(await botName(d), "");
+  writeFileSync(join(d, "bot.json"), '{"name":"봇"}'); assert.equal(await botName(d), "봇");
+  rmSync(join(d, "bot.json")); assert.equal(await botName(d), "");
+});

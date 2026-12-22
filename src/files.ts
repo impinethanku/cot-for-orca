@@ -23,17 +23,18 @@ export function local(path: unknown): string | null {
   const p = normalize(String(path ?? "").replace(/^\/([a-z])\//i, "$1:/"));
   return /^[a-z]:\\/i.test(p) && !/["<>|?*\u0000-\u001f]/.test(p) && !/:/.test(p.slice(2)) && !/\\CrossDevice\\/i.test(p) ? p : null;
 }
-/** 링크, 정션, 네트워크 드라이브를 따라간 실제 위치. 그곳이 이 컴퓨터가 아니면 null. */
-export async function real(path: unknown): Promise<string | null> {
+/** 링크, 정션, 네트워크 드라이브를 따라간 실제 위치. 그곳이 이 컴퓨터가 아니면 null. strict면 못 따라간 오류를 null로 삼키지 않고 던진다(잠깐 못 읽은 것과 없는 것을 가르려고). */
+export async function real(path: unknown, strict = false): Promise<string | null> {
   const p = local(path);
-  return p ? local(await realpath(p).catch(() => "")) : null;
+  return p ? local(await realpath(p).catch((e) => { if (strict) throw e; return ""; })) : null;
 }
-/** 연 뒤에 그 파일 자체를 확인한다(확인과 열기 사이에 바뀌는 일을 막음). */
-export async function withFile<T>(p: string, use: (f: FileHandle, size: number, stamp: string) => Promise<T | null>): Promise<T | null> {
-  if (!(await stat(p).then((s) => s.isFile(), () => false))) return null;
-  const f = await openFile(p, "r").catch(() => null);
+/** 연 뒤에 그 파일 자체를 확인한다(확인과 열기 사이에 바뀌는 일을 막음). strict면 읽기 오류를 null로 삼키지 않고 던진다. */
+export async function withFile<T>(p: string, use: (f: FileHandle, size: number, stamp: string) => Promise<T | null>, strict = false): Promise<T | null> {
+  const no = (e: unknown) => { if (strict) throw e; return null; };
+  if (!(await stat(p).then((s) => s.isFile(), (e) => no(e) ?? false))) return null;
+  const f = await openFile(p, "r").catch(no);
   if (!f) return null;
-  try { const s = await f.stat(); return s.isFile() && s.size ? await use(f, s.size, `${s.ino}:${s.size}:${s.mtimeMs}`) : null; } catch { return null; } finally { await f.close(); }
+  try { const s = await f.stat(); return s.isFile() && s.size ? await use(f, s.size, `${s.ino}:${s.size}:${s.mtimeMs}`) : null; } catch (e) { return no(e); } finally { await f.close(); }
 }
 
 /** 그림 머리말에 적힌 가로 × 세로. 모르는 형식이면 null이고, 그러면 펼치지 않는다. */
