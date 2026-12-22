@@ -1,4 +1,4 @@
-import { clockAt, dwell, evict, keep, sentences, settle, share, sink, stick } from "../src/lines.ts";
+import { clockAt, dwell, evict, keep, pull, sentences, settle, share, sink, stick } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -120,20 +120,9 @@ async function load(keys: string[]): Promise<boolean> {
   } finally { for (const k of keys) { const n = inUse.get(k)! - 1; if (n) inUse.set(k, n); else inUse.delete(k); } }
 }
 async function receive(need: string[]): Promise<boolean> {
-  const at = gen, got = new Map<string, string>(), ask = { ...of(), items: need };
-  let from: Texts["next"], sum = 0;
-  // 도중에 끊기면(뒤 쪽이 null이거나 요청이 거절됨) 끝까지 받은 키만 둔다. 이어 받던 키(from.item)는 반만 왔을 수 있어 쓰지 않는다.
-  const some = () => { if (at === gen) for (const [k, v] of got) if (v && k !== from?.item) whole.set(k, v); };
-  do {
-    const r = (await orca.plugin.request("full", { ...ask, ...(from && { from }) }).catch((e) => { some(); throw e; })) as Texts | null;
-    if (at !== gen) return false;
-    if (!r) { some(); return false; }
-    for (const [k, v] of Object.entries(r.texts)) { got.set(k, (got.get(k) ?? "") + v); sum += v.length; }
-    from = r.next;
-  } while (from && sum < HUGE);
-  if (from) return false;
-  for (const [k, v] of got) if (v) whole.set(k, v);
-  return true;
+  const at = gen, ask = { ...of(), items: need };
+  // HUGE 글자를 넘겨 끊겨도 끝까지 받은 키는 남긴다(다음에 처음부터 다시 받지 않게).
+  return pull((from) => orca.plugin.request("full", { ...ask, ...(from && { from }) }) as Promise<Texts | null>, (k, v) => { whole.set(k, v); }, () => at !== gen, HUGE);
 }
 /** 펼쳐 보여 줄 만큼만. 아주 긴 글을 다 그리면 화면이 멈춘다. 복사는 전체 글을 쓴다. */
 const brief = (s: string) => (s.length > SHOW ? `${s.slice(0, SHOW)}…\n(${t.tooLong})` : s);

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evict, settle, share, sink, stick } from "../src/lines.ts";
+import { evict, pull, settle, share, sink, stick } from "../src/lines.ts";
+import type { Texts } from "../src/thoughts.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
   // 펼친 줄의 원문이 와서 줄이 길어져도 새 줄이 없으면 play()가 내려가지 않는다.
@@ -54,4 +55,15 @@ test("같이 기다리는 요청은 하나가 먼저 거절돼도 모두 끝난 
   assert.ok(got.has("k2"));
   assert.deepEqual(refused.map((e) => (e as Error).message), ["busy"]);
   assert.deepEqual(await settle([Promise.resolve(true)]), []);
+});
+test("크기 한도에 걸려 끊겨도 끝까지 받은 원문은 남기고 반만 온 것은 버림", async () => {
+  const kept = new Map<string, string>(), asked: unknown[] = [];
+  const ask = async (from?: Texts["next"]): Promise<Texts | null> => { asked.push(from); return from ? { texts: { k3: "c" } } : { texts: { k1: "aaaa", k2: "bb" }, next: { item: "k2", at: 2, of: 4 } }; };
+  assert.equal(await pull(ask, (k, v) => { kept.set(k, v); }, () => false, 5), false);
+  assert.deepEqual([...kept], [["k1", "aaaa"]]);
+  assert.equal(asked.length, 1);
+  // 한도 안이면 다 받는다.
+  kept.clear();
+  assert.equal(await pull(ask, (k, v) => { kept.set(k, v); }, () => false, 100), true);
+  assert.deepEqual([...kept], [["k1", "aaaa"], ["k2", "bb"], ["k3", "c"]]);
 });

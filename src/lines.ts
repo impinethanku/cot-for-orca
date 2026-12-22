@@ -1,3 +1,5 @@
+import type { Texts } from "./thoughts.ts";
+
 /** 생각 덩어리를 가사처럼 한 줄씩 보여 줄 문장으로 나눈다. lead는 문단의 첫 문장(쏟아진 글을 줄일 때 남긴다). */
 export function sentences(text: string): { text: string; lead: boolean }[] {
   return text.split(/\n+/).flatMap((l) =>
@@ -84,4 +86,21 @@ export function share<T>(coming: Map<string, Promise<T>>, keys: string[], start:
 /** 같이 기다리는 요청이 모두 끝날 때까지 기다린다(하나가 먼저 거절돼도 나머지를 기다린다). 거절된 까닭들을 돌려준다. */
 export async function settle(all: Promise<unknown>[]): Promise<unknown[]> {
   return (await Promise.allSettled(all)).flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
+}
+
+/** 잘린 글의 전체를 나눠 받는다. ask(from)가 다음 조각을 주고, put에는 끝까지 받은 키만 넣는다. stale()이면 그사이 채팅이 바뀐 것이라 아무것도 넣지 않는다.
+ * 다 받았으면 true. 도중에 끊기면(뒤 쪽이 null이거나 요청이 거절되거나 max 글자를 넘음) 끝까지 받은 키만 두고, 이어 받던 키(from.item)는 반만 왔을 수 있어 쓰지 않는다. */
+export async function pull(ask: (from?: Texts["next"]) => Promise<Texts | null>, put: (key: string, text: string) => void, stale: () => boolean, max: number): Promise<boolean> {
+  const got = new Map<string, string>();
+  let from: Texts["next"], sum = 0;
+  const some = () => { if (!stale()) for (const [k, v] of got) if (v && k !== from?.item) put(k, v); };
+  do {
+    const r = await ask(from).catch((e) => { some(); throw e; });
+    if (stale()) return false;
+    if (!r) { some(); return false; }
+    for (const [k, v] of Object.entries(r.texts)) { got.set(k, (got.get(k) ?? "") + v); sum += v.length; }
+    from = r.next;
+  } while (from && sum < max);
+  some();
+  return !from;
 }
