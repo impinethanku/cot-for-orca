@@ -123,9 +123,11 @@ async function load(keys: string[]): Promise<boolean> {
   } finally { for (const k of keys) { const n = inUse.get(k)! - 1; if (n) inUse.set(k, n); else inUse.delete(k); } }
 }
 async function receive(need: string[]): Promise<boolean> {
-  const at = gen, ask = { ...of(), items: need };
+  const at = gen, ask = { ...of(), items: need }, full = (more: object) => orca.plugin.request("full", { ...ask, ...more }) as Promise<Texts | null>;
   // HUGE 글자를 넘겨 끊겨도 끝까지 받은 키는 남긴다(다음에 처음부터 다시 받지 않게).
-  return pull((from) => orca.plugin.request("full", { ...ask, ...(from && { from }) }) as Promise<Texts | null>, (k, v) => { whole.set(k, v); }, () => at !== gen, HUGE);
+  // 빈 목록을 물으면 워커는 그 채팅이 지금 채팅일 때만 null이 아닌 답을 준다. 옮겨서 거절된 null이면 받던 글은 쓰지 않는다.
+  const same = async () => !!(await full({ items: [] }).catch(() => null));
+  return pull((from) => full(from ? { from } : {}), (k, v) => { whole.set(k, v); }, () => at !== gen, same, HUGE);
 }
 /** 펼쳐 보여 줄 만큼만. 아주 긴 글을 다 그리면 화면이 멈춘다. 복사는 전체 글을 쓴다. */
 const brief = (s: string) => (s.length > SHOW ? `${s.slice(0, SHOW)}…\n(${t.tooLong})` : s);

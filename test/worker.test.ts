@@ -202,6 +202,14 @@ test("채팅을 옮기면 다음 확인 전에도 앞 채팅을 안 줌", async 
   const slow = ask("full", { ...at, items: ["c"] }, "px"); now = { workspaceId: "folder:y" }; assert.equal(await slow, null, "읽는 사이에 옮김");
   now = { workspaceId: "folder:x" }; const late = ask("read", {}, "px"); now = { workspaceId: "folder:y" }; assert.deepEqual(await late, { why: "loading" }, "늦게 온 앞 채팅은 안 보냄"); assert.equal((await ask("read", {}, "px")).chat.id, "y");
 });
+test("빈 목록으로 원문을 물으면 지금 채팅일 때만 답하고, 옮긴 뒤에는 null", async () => {
+  // 패널은 받는 중에 null이 오면 이것으로 채팅을 옮겼는지(받던 글을 버림) 글만 바뀌었는지(다 받은 글은 둠) 가린다.
+  for (const id of ["s1", "s2"]) { chat(id, `folder:${id}`); tab(`folder:${id}`, `structured-agent-session-${id}`); tool(id, "c", { command: `${id} command` }); }
+  const at = { id: "s1", epoch: "e1" };
+  now = { workspaceId: "folder:s1" }; await ask("read", {}, "ps");
+  assert.deepEqual(await ask("full", { ...at, items: [] }, "ps"), { texts: {} });
+  now = { workspaceId: "folder:s2" }; assert.equal(await ask("full", { ...at, items: [] }, "ps"), null);
+});
 test("기록 파일이 아직 없으면 기다리고, 생기면 읽음", async () => {
   const list = join(dir, "orca-profile-index.json"); now = { workspaceId: "folder:a" };
   writeFileSync(list, JSON.stringify({ activeProfileId: "fresh" })); assert.deepEqual(await ask("read"), { why: "loading" });

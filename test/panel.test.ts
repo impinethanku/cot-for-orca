@@ -59,12 +59,12 @@ test("같이 기다리는 요청은 하나가 먼저 거절돼도 모두 끝난 
 test("크기 한도에 걸려 끊겨도 끝까지 받은 원문은 남기고 반만 온 것은 버림", async () => {
   const kept = new Map<string, string>(), asked: unknown[] = [];
   const ask = async (from?: Texts["next"]): Promise<Texts | null> => { asked.push(from); return from ? { texts: { k3: "c" } } : { texts: { k1: "aaaa", k2: "bb" }, next: { item: "k2", at: 2, of: 4 } }; };
-  assert.equal(await pull(ask, (k, v) => { kept.set(k, v); }, () => false, 5), false);
+  assert.equal(await pull(ask, (k, v) => { kept.set(k, v); }, () => false, async () => true, 5), false);
   assert.deepEqual([...kept], [["k1", "aaaa"]]);
   assert.equal(asked.length, 1);
   // 한도 안이면 다 받는다.
   kept.clear();
-  assert.equal(await pull(ask, (k, v) => { kept.set(k, v); }, () => false, 100), true);
+  assert.equal(await pull(ask, (k, v) => { kept.set(k, v); }, () => false, async () => true, 100), true);
   assert.deepEqual([...kept], [["k1", "aaaa"], ["k2", "bb"], ["k3", "c"]]);
 });
 test("흐르는 시간만 남은 도구 줄은 일의 수를 셀 때 시간 자리를 비우지 않음", () => {
@@ -74,4 +74,18 @@ test("흐르는 시간만 남은 도구 줄은 일의 수를 셀 때 시간 자�
   assert.equal(reserve(true, false), "dots");
   assert.equal(reserve(false, false), "time");
   assert.equal(reserve(false, true), "time");
+});
+test("받는 중에 채팅을 옮겨 null이 오면 받던 글을 버리고, 채팅이 그대로면 다 받은 글은 남김", async () => {
+  const ask = async (from?: Texts["next"]): Promise<Texts | null> => (from ? null : { texts: { k1: "ONE", k2: "tw" }, next: { item: "k2", at: 2, of: 3 } });
+  const run = async (same: boolean) => { const kept = new Map<string, string>(); assert.equal(await pull(ask, (k, v) => { kept.set(k, v); }, () => false, async () => same, 100), false); return [...kept]; };
+  assert.deepEqual(await run(false), []);
+  assert.deepEqual(await run(true), [["k1", "ONE"]]);
+  // 요청이 거절된 것이면 지금처럼 다 받은 글은 남긴다.
+  const kept = new Map<string, string>();
+  await assert.rejects(pull(async (from) => { if (from) throw new Error("busy"); return { texts: { k1: "ONE" }, next: { item: "k2", at: 0, of: 3 } }; }, (k, v) => { kept.set(k, v); }, () => false, async () => false, 100));
+  assert.deepEqual([...kept], [["k1", "ONE"]]);
+  // 처음 요청부터 null이면 물을 것도 없다.
+  let asked = 0;
+  assert.equal(await pull(async () => null, () => {}, () => false, async () => { asked++; return true; }, 100), false);
+  assert.equal(asked, 0);
 });
