@@ -42,6 +42,19 @@ test("#1 자리 표시와 평범한 설명 글은 그대로 띄움", () => previ
   "Set Authorization = Bearer tokens.",
 ], false));
 
+test("예시에 쓰는 낱말을 이어 쓴 자리 표시는 띄움", () => preview([
+  "Authorization: Bearer accessToken",
+  "Authorization: Bearer yourApiKey",
+  "Authorization: Token YourToken",
+  'headers.set("Authorization", "Bearer accessToken");',
+], false));
+
+test("낱말을 이어 쓴 것처럼 보여도 숫자가 있거나 낱말이 아닌 값은 계속 안 띄움", () => preview([
+  "Authorization: Basic dXNlcjpwYXNz",
+  "Authorization: Bearer accessToken123",
+  "Authorization: Bearer qLmZrTkPwVbN",
+], true));
+
 // 흐르는 시간을 둘 곳: 줄 번호(그 도구 묶음 줄), "dots"(점 셋 옆), null(어디에도 안 띄움).
 const at = (l: { kind: string; ms?: number }[], tools: boolean) => (lines as any).clockAt(l, tools);
 const work = { kind: "work" }, ask = { kind: "ask" }, thought = { kind: "thought" };

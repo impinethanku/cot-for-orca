@@ -17,7 +17,10 @@ const SECRET_TEXT = /-----BEGIN [A-Z ]*PRIVATE KEY|authorization["'`]?\]?\s*[:=]
 // 대소문자를 가려야 해서 값은 따로 본다(SECRET_TEXT는 대소문자를 가리지 않는다).
 const SHORT_AUTH = /authorization["'`]?\]?\s*[:=]\s*["'`]?(?:bearer|basic|token)\s+([-A-Za-z0-9._~+/]{8,}=*)|authorization["'`]\s*(?:,|=>)\s*["'`](?:bearer|basic|token)\s+([-A-Za-z0-9._~+/]{8,}=*)/gi;
 const SHORT_VALUE = /\d|[a-z][A-Z]|=$/;
-const secret = (all: string) => SECRET_TEXT.test(all) || [...all.matchAll(SHORT_AUTH)].some((m) => SHORT_VALUE.test(m[1] ?? m[2] ?? ""));
+// 다만 낱말을 이어 쓴 자리 표시(accessToken, yourApiKey, YourToken)는 띄운다. 숫자도 =도 없이, 대문자로 나눈 조각이 모두 세 글자 이상(첫 조각은 소문자 두 글자부터)이고 모음이 있을 때만.
+const WORDS = /^(?:[a-z]{2,}|[A-Z][a-z]{2,})(?:[A-Z][a-z]{2,})+$/;
+const words = (v: string) => WORDS.test(v) && v.split(/(?=[A-Z])/).every((w) => /[aeiouy]/i.test(w));
+const secret = (all: string) => SECRET_TEXT.test(all) || [...all.matchAll(SHORT_AUTH)].some((m) => { const v = m[1] ?? m[2] ?? ""; return SHORT_VALUE.test(v) && !words(v); });
 // 여는 것만으로 실행되지 않는 종류만 기본 앱으로 연다. 스크립트 같은 나머지는 폴더에서 보여 준다.
 const SAFE = new Set(".png .jpg .jpeg .webp .gif .bmp .avif .pdf .md .txt .log .json .jsonl .csv .tsv .yaml .yml .docx .xlsx .pptx .mp4 .mov .webm .mp3 .wav .glb .blend".split(" "));
 const CHUNK = 540_000, MAX = 16 * 1024 * 1024, PIXELS = 40_000_000;
