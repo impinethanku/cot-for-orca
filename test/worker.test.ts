@@ -88,6 +88,13 @@ test("옛 기록과 숨긴 줄, 다른 패널의 채팅은 안 줌", async () =>
   assert.equal(await ask("full", { id: "f", epoch: "e0", items: ["x"] }), null); assert.equal(await ask("full", { id: "f", epoch: "e1", items: ["x"] }, "p2"), null);
   assert.ok(!JSON.stringify(c).includes("FIXTURE"));
 });
+test("여러 줄 명령은 복사할 때 줄바꿈이 있는 원문을 받음", async () => {
+  chat("ml", "folder:ml"); tab("folder:ml", "structured-agent-session-ml"); tool("ml", "c", { command: "python x.py # note\nrm -rf build" });
+  now = { workspaceId: "folder:ml" }; const [part] = (await ask("read")).chat.items[0].parts;
+  assert.deepEqual([part.text, part.cut], ["python x.py # note rm -rf build", "c"]);
+  assert.deepEqual(await ask("full", { id: "ml", epoch: "e1", items: ["c"] }), { texts: { c: "python x.py # note\nrm -rf build" } });
+  now = { workspaceId: "folder:a" };
+});
 test("내보내기는 원문 전체이고 두 채팅이 안 섞임", async () => {
   j.exec("BEGIN");
   for (const id of ["m", "n"]) {

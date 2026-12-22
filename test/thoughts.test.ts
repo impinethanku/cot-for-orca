@@ -125,6 +125,14 @@ test("긴 명령은 잘라 보내고 표시를 남김", () => {
   assert.equal(it!.parts![0]!.text.length, 161); assert.equal(it!.parts![0]!.cut, "9"); assert.equal(workPart(row, "", 20_000).text.length, 505);
   assert.equal(toItems([{ ...row, command: "ls" }])[0]!.parts![0]!.cut, undefined);
 });
+test("짧아도 여러 줄인 명령은 접힌 줄만 한 줄이고 원문을 다시 받을 표시를 남김", () => {
+  const row = { ...tool("8", "Bash"), command: "python x.py # note\nrm -rf build" }, [it] = toItems([row]);
+  assert.equal(it!.parts![0]!.text, "python x.py # note rm -rf build"); assert.equal(it!.parts![0]!.cut, "8");
+  assert.equal(workPart(row).text, "python x.py # note\nrm -rf build");
+  assert.equal(toItems([{ ...row, command: "a  b" }])[0]!.parts![0]!.cut, "8");
+  for (const command of ["ls -la", "  git status  "]) assert.equal(toItems([{ ...row, command }])[0]!.parts![0]!.cut, undefined, command);
+  assert.equal(toItems([{ ...tool("9", "Read"), path: "/a/b.md" }])[0]!.parts![0]!.cut, undefined);
+});
 test("걸린 시간과 기다린 시간", () => {
   const M = 60_000, T = 1e12, at = (r: object, m: number, done?: number) => ({ ...r, seen: T + m * M, ...(done !== undefined && { done: T + done * M }) }) as any;
   const u = (id: string) => ({ ...msg(id, "user", ""), ask: id, typed: 1 }), run = (rows: any[]) => { const b = builder(); rows.forEach(b.push); const now = b.now(); return [b.out.map((i) => [i.kind, i.gap ? (i.gap.to - i.gap.from) / M : i.ms === undefined ? null : i.ms / M]), now]; };

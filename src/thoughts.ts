@@ -76,7 +76,8 @@ export function builder(cwd = "", whole = false) {
     if (r.kind === "tool-call") {
       const part = workPart(r, cwd, whole ? undefined : 160);
       if (r.lifecycle_state === "failed") part.bad = true;
-      if (!whole && part.text.length > 160) part.cut = String(r.item_id);
+      // 160자를 넘거나 줄바꿈과 겹친 빈칸을 한 칸으로 합쳤으면 원문이 다르다. 펼치거나 복사할 때 원문을 다시 받는다.
+      if (!whole && part.text !== workPart(r, cwd).text) part.cut = String(r.item_id);
       work ??= add({ id: String(r.item_id), kind: "work", text: "", parts: [], more: 0 });
       // 질문을 띄운 동안은 도구가 아니라 사람을 기다린 시간이다.
       if (seen && /question/i.test(String(r.name ?? ""))) { close(seen); idle = seen; } else if (seen) open ??= { it: work, at: seen };
