@@ -124,6 +124,8 @@ const BOT_MAX = 64 * 1024;
 const BOT_WAIT = 300;
 /** 폴더마다 읽는 중인 bot.json과 마지막으로 읽은 이름. */
 const reading = new Map<string, Promise<string>>(), named = new Map<string, string>();
+/** 읽은 이름이 앞서 준 이름과 달랐던 횟수. 갱신 번호에 넣어, 늦게 끝난 읽기의 이름이 새 기록 없이도 다음 확인에서 화면에 간다. */
+let renamed = 0;
 /** bot.json의 이름. 채팅을 오래 막지 않게 wait 안에 못 읽으면 그 폴더에서 마지막으로 읽은 이름을, 없으면 빈 이름(provider 이름으로 보임)을 주고, 읽기는 뒤에서 마저 한다.
  * 앞의 읽기가 안 끝난 폴더는 새로 읽지 않는다(끊긴 네트워크 폴더에 늦은 읽기가 매번 쌓이지 않게).
  * 윈도우의 네트워크 경로는 local()이 건너뛰지만, 맥과 리눅스의 네트워크 폴더(/Volumes의 공유, NFS)는 보통 폴더와 확실히 가를 간단한 방법이 없어 그대로 읽는다. */
@@ -132,7 +134,7 @@ export async function botName(dir: unknown, read = readBot, wait = BOT_WAIT): Pr
   const key = String(dir);
   let p = reading.get(key);
   if (!p) {
-    p = read(key).catch(() => "").then((name) => { named.set(key, name); return name; });
+    p = read(key).catch(() => "").then((name) => { if (name !== (named.get(key) ?? "")) renamed++; named.set(key, name); return name; });
     reading.set(key, p);
     void p.finally(() => reading.delete(key));
   }
@@ -154,7 +156,7 @@ async function readBot(dir: string): Promise<string> {
 /** 바뀌었는지만 싸게 확인. */
 export async function revision(id: string): Promise<string> {
   const [r] = await chats("SELECT epoch, last_sequence FROM journal_chat_state WHERE session_id = ?", id);
-  return r ? `${r.epoch}:${r.last_sequence}` : "";
+  return r ? `${r.epoch}:${r.last_sequence}:${renamed}` : "";
 }
 
 /** 어디서 읽든 같은 조건: 이 채팅의 지금 기록에서 화면에 보이는 것만. */
@@ -222,6 +224,8 @@ async function head(id: string): Promise<Head | null> {
 
 /** all이면 /clear 앞의 것도 읽는다. */
 export async function read(id: string, limit: number, all = false): Promise<Chat | null> {
+  // bot.json 이름을 받기 전에 잡아 둔다. 그사이 늦은 읽기가 끝나면 다음 확인의 번호가 달라 다시 읽는다.
+  const names = renamed;
   const h = await head(id);
   if (!h) return null;
   const floor = all ? 0 : await cleared(id, h.epoch);
@@ -246,7 +250,7 @@ export async function read(id: string, limit: number, all = false): Promise<Chat
   if (!h.local) for (const it of items) for (const p of it.parts ?? []) delete p.file;
   // 긴 경로가 몰린 채팅처럼 어림이 빗나가도 한도를 넘기지 않는다.
   for (let over = size(items) - LIMIT; over > 0 && items.length > 1;) { over -= size(items.shift()) + 1; capped = true; }
-  return { id, epoch: h.epoch, bot: h.bot, title: h.title, rev: `${h.epoch}:${h.last}`, state: stateOf(rows, turn), more: more && !capped, capped, items, floor, ...b.now() };
+  return { id, epoch: h.epoch, bot: h.bot, title: h.title, rev: `${h.epoch}:${h.last}:${names}`, state: stateOf(rows, turn), more: more && !capped, capped, items, floor, ...b.now() };
 }
 
 /** 내보내기: 부른 순간까지의 기록 전체를 줄이지 않고 오래된 것부터 조금씩 준다. */

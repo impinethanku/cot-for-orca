@@ -6,6 +6,8 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import fsp from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import activate from "../src/worker.ts";
 import { orcaDir } from "../src/records.ts";
 import { LONG } from "../src/thoughts.ts";
@@ -275,6 +277,25 @@ test("bot.json은 이 컴퓨터의 작은 보통 파일만 읽음", async (c) =>
     assert.equal(await bot("b9", dev), "agent");
   }
   now = { workspaceId: "folder:a" };
+});
+
+test("bot.json을 늦게 읽으면 새 기록이 없어도 다음 확인에서 진짜 이름을 줌", async () => {
+  const d = join(dir, "bot-slow"), id = "bs"; mkdirSync(d); writeFileSync(join(d, "bot.json"), '{"name":"리뷰 봇"}');
+  // 느린 폴더 대신 처음 한 번만 bot.json의 실제 위치를 늦게 알려 준다.
+  const realpath = fsp.realpath; let n = 0;
+  fsp.realpath = (async (f: any, ...a: any[]) => { if (String(f) === join(d, "bot.json") && n++ === 0) await new Promise((r) => setTimeout(r, 600)); return (realpath as any)(f, ...a); }) as any;
+  syncBuiltinESMExports();
+  try {
+    j.prepare("INSERT OR REPLACE INTO journal_chat_state VALUES (?, ?, 'e1', 0)").run(id, `folder:${id}`);
+    j.prepare("INSERT OR REPLACE INTO agent_session_records VALUES (?, ?)").run(id, JSON.stringify({ provider: "agent", launchDirectory: d, location: { executionHostId: "local", wslDistro: null } }));
+    tab(`folder:${id}`, `structured-agent-session-${id}`); think(id, "1", "생각."); now = { workspaceId: `folder:${id}` };
+    const start = performance.now(), c = (await ask("read")).chat;
+    assert.ok(performance.now() - start < 600, "확인은 bot.json을 기다리지 않음"); assert.equal(c.bot, "agent");
+    await new Promise((r) => setTimeout(r, 1000));
+    const r = await ask("read", { id, rev: c.rev }); assert.equal(r.chat?.bot, "리뷰 봇");
+    // 이름이 그대로면 다시 바뀐 게 없다.
+    assert.deepEqual(await ask("read", { id, rev: r.chat.rev }), { same: true });
+  } finally { fsp.realpath = realpath; syncBuiltinESMExports(); now = { workspaceId: "folder:a" }; }
 });
 
 test("표시줄 버튼은 누른 그 판의 키만 고름", async () => {
