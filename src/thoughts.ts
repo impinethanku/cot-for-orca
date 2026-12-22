@@ -269,8 +269,11 @@ export async function read(id: string, limit: number, all = false): Promise<Chat
     }
   }
   rows.reverse();
-  const [turn] = await chats(`SELECT item_id, lifecycle_state FROM journal_items WHERE ${VISIBLE} AND sequence > ? AND kind = 'turn' ${ORDER("DESC")} LIMIT 1`, id, h.epoch, floor || -1);
-  const b = builder(h.cwd); rows.forEach(b.push); const items = b.out;
+  const [turn] = await chats(`SELECT item_id, kind, lifecycle_state, json_extract(payload_json, '$.observedAt') AS seen, turn_completed_at AS done, sequence FROM journal_items WHERE ${VISIBLE} AND sequence > ? AND kind = 'turn' ${ORDER("DESC")} LIMIT 1`, id, h.epoch, floor || -1);
+  const b = builder(h.cwd);
+  // 긴 차례는 시작 줄이 읽은 범위 밖이다. 읽은 줄이 그 차례의 것이면(차례가 읽은 끝 안에서 시작했고 읽은 줄에 다른 시작 줄이 없음) 먼저 넣어, 도는지와 끝난 시각을 알게 한다. 화면에 가는 줄은 만들지 않는다.
+  if (turn && rows.length && Number(turn.sequence) <= h.last && !rows.some((r) => r.kind === "turn")) b.push(turn);
+  rows.forEach(b.push); const items = b.out;
   // 다른 컴퓨터나 WSL에서 도는 채팅의 경로는 이 컴퓨터의 파일이 아니다.
   if (!h.local) for (const it of items) for (const p of it.parts ?? []) delete p.file;
   // 긴 경로가 몰린 채팅처럼 어림이 빗나가도 한도를 넘기지 않는다.
