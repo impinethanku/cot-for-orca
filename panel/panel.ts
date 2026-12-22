@@ -130,13 +130,19 @@ function piece(part: Part, prev?: Part, all = false): HTMLElement {
 function fit(p: HTMLElement, l: Line) {
   const open = opened.has(l.key), tri = p.querySelector<HTMLButtonElement>(".tri")!, only = (on: boolean) => { p.classList.toggle("one", on); tri.disabled = on; };
   p.classList.toggle("open", open); only(false); tri.setAttribute("aria-expanded", String(open));
+  if (!open) p.style.minHeight = "";
   if (open) {
     p.querySelector("em")?.remove(); const span = p.querySelector("span")!; span.title = "";
     span.replaceChildren(...l.parts.map((x) => piece(x, undefined, true)));
     const need = l.parts.flatMap((x) => (x.cut && !whole.has(x.cut) ? [x.cut] : []));
-    if (need.length) load(need).then((ok) => {
-      if (ok && opened.has(l.key) && p.isConnected) { const top = view.scrollTop; fit(p, l); view.scrollTop = top; }
-    }, report);
+    // minHeight는 take()가 늦는 원문을 기다리며 앞 높이를 잡아 둔 것. 원문이 오거나 못 받으면 푼다. 따라가던 중이면 맨 아래로 간다.
+    if (need.length) load(need).catch((e) => { report(e); return false; }).then((ok) => {
+      if (!opened.has(l.key) || !p.isConnected) return;
+      const top = view.scrollTop, held = p.style.minHeight; p.style.minHeight = "";
+      if (ok) fit(p, l);
+      view.scrollTop = top; if (held && follow) toBottom(false);
+    });
+    else p.style.minHeight = "";
     if (l.more) { const b = document.createElement("b"); b.textContent = t.more(l.more); span.prepend(b); }
     return;
   }
@@ -380,7 +386,7 @@ function take(next: Chat | null) {
   for (let i = 0; i < kept.length; i++) {
     const at = from + i, a = old[start + i]!, b = lines[at];
     if (!b || b.key !== a.key) { redraw(); if (follow) toBottom(false); return; }
-    if (b.text !== a.text || b.parts.some((x, n) => x.file !== a.parts[n]?.file || x.bad !== a.parts[n]?.bad || x.cut !== a.parts[n]?.cut)) { const e = element(b, false); if (els[at]?.classList.contains("now")) e.classList.add("now"); els[at]?.replaceWith(e); }
+    if (b.text !== a.text || b.parts.some((x, n) => x.file !== a.parts[n]?.file || x.bad !== a.parts[n]?.bad || x.cut !== a.parts[n]?.cut)) { const e = element(b, false); if (opened.has(b.key) && b.parts.some((x) => x.cut && !whole.has(x.cut))) e.style.minHeight = `${els[at]?.offsetHeight ?? 0}px`; if (els[at]?.classList.contains("now")) e.classList.add("now"); els[at]?.replaceWith(e); }
     else if (b.ms !== a.ms && els[at]) { if (b.kind === "work") fit(els[at]!, b); stamp(els[at]!, b); }
   }
   if (timer === undefined) play(); else mark();
