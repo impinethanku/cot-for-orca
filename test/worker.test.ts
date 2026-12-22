@@ -2,6 +2,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -240,6 +241,33 @@ test("링크는 실제 파일 이름으로 판단", async (c) => {
   const target = join(work, "secret.env"), link = join(work, "notes.md"); writeFileSync(target, "A=1");
   try { symlinkSync(target, link); } catch { return c.skip("링크를 만들 권한이 없음"); }
   row("v", "ln", "tool-call", { name: "Read", input: { file_path: link } }); now = { workspaceId: "folder:v" }; await ask("read"); assert.equal(await ask("text", { id: "v", epoch: "e1", path: link }), null);
+});
+
+test("bot.json은 이 컴퓨터의 작은 보통 파일만 읽음", async (c) => {
+  const bot = async (id: string, folder: string, location: object = { executionHostId: "local", wslDistro: null }) => {
+    j.prepare("INSERT OR REPLACE INTO journal_chat_state VALUES (?, ?, 'e1', 0)").run(id, `folder:${id}`);
+    j.prepare("INSERT OR REPLACE INTO agent_session_records VALUES (?, ?)").run(id, JSON.stringify({ provider: "agent", launchDirectory: folder, location }));
+    tab(`folder:${id}`, `structured-agent-session-${id}`); think(id, "1", "생각."); now = { workspaceId: `folder:${id}` };
+    return (await ask("read")).chat.bot;
+  };
+  const folder = (n: string, body?: string) => { const d = join(dir, n); mkdirSync(d); if (body !== undefined) writeFileSync(join(d, "bot.json"), body); return d; };
+  assert.equal(await bot("b1", folder("bot-ok", '{"name":"리뷰 봇"}')), "리뷰 봇");
+  assert.equal(await bot("b2", folder("bot-none")), "agent");
+  assert.equal(await bot("b3", folder("bot-bad", "{")), "agent");
+  assert.equal(await bot("b4", folder("bot-big", JSON.stringify({ name: "큰 봇", pad: "x".repeat(70 * 1024) }))), "agent");
+  // 다른 컴퓨터나 WSL의 채팅은 이 컴퓨터에 같은 경로가 있어도 읽지 않는다.
+  const same = folder("bot-far", '{"name":"이 컴퓨터의 봇"}');
+  assert.equal(await bot("b5", same, { executionHostId: "ssh-1", wslDistro: null }), "agent");
+  assert.equal(await bot("b6", same, { executionHostId: "local", wslDistro: "Ubuntu" }), "agent");
+  if (process.platform === "win32") assert.equal(await bot("b7", "\\\\server\\share\\bot"), "agent");
+  else {
+    // 이름 붙은 파이프는 읽으면 워커가 멈춘다. 장치를 가리키는 링크도 보통 파일이 아니다.
+    const fifo = folder("bot-fifo"); try { execFileSync("mkfifo", [join(fifo, "bot.json")]); } catch { return c.skip("mkfifo가 없음"); }
+    assert.equal(await bot("b8", fifo), "agent");
+    const dev = folder("bot-dev"); symlinkSync("/dev/zero", join(dev, "bot.json"));
+    assert.equal(await bot("b9", dev), "agent");
+  }
+  now = { workspaceId: "folder:a" };
 });
 
 test("표시줄 버튼은 누른 그 판의 키만 고름", async () => {

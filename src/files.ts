@@ -22,12 +22,12 @@ export function local(path: unknown): string | null {
   return /^[a-z]:\\/i.test(p) && !/["<>|?*\u0000-\u001f]/.test(p) && !/:/.test(p.slice(2)) && !/\\CrossDevice\\/i.test(p) ? p : null;
 }
 /** 링크, 정션, 네트워크 드라이브를 따라간 실제 위치. 그곳이 이 컴퓨터가 아니면 null. */
-async function real(path: unknown): Promise<string | null> {
+export async function real(path: unknown): Promise<string | null> {
   const p = local(path);
   return p ? local(await realpath(p).catch(() => "")) : null;
 }
 /** 연 뒤에 그 파일 자체를 확인한다(확인과 열기 사이에 바뀌는 일을 막음). */
-async function withFile<T>(p: string, use: (f: FileHandle, size: number, stamp: string) => Promise<T | null>): Promise<T | null> {
+export async function withFile<T>(p: string, use: (f: FileHandle, size: number, stamp: string) => Promise<T | null>): Promise<T | null> {
   if (!(await stat(p).then((s) => s.isFile(), () => false))) return null;
   const f = await openFile(p, "r").catch(() => null);
   if (!f) return null;

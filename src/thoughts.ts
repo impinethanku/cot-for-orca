@@ -1,7 +1,7 @@
 /** 채팅 하나의 기록에서 생각, 도구 묶음, 질문, 답변 끝을 화면용 줄로 만든다. DB는 읽기만 한다. */
-import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { chats, type Row } from "./records.ts";
+import { real, withFile } from "./files.ts";
 import { type Chat, type Item, type Part, type State } from "./parts.ts";
 
 const parse = (json: unknown): any => {
@@ -117,11 +117,17 @@ export function stateOf(rows: Row[], turn = rows.findLast((r) => r.kind === "tur
   return last.message_role === "assistant" && last.lifecycle_state === "running" ? "answering" : "thinking";
 }
 
-function botName(dir: unknown): string {
-  try {
-    const p = join(String(dir), "bot.json");
-    return dir && existsSync(p) ? String(JSON.parse(readFileSync(p, "utf8")).name ?? "") : "";
-  } catch { return ""; }
+/** bot.json은 이름 하나와 몇 가지 설정이라 이만하면 넉넉하다. 이보다 크면 읽지 않는다(아주 큰 파일에 워커가 멈추지 않게). */
+const BOT_MAX = 64 * 1024;
+/** 이 컴퓨터의 보통 파일이고 작을 때만 읽는다. 링크는 실제 위치로 보고, 장치나 파이프, 네트워크 경로는 건너뛴다. 못 읽으면 빈 이름. */
+async function botName(dir: unknown): Promise<string> {
+  const p = dir ? await real(join(String(dir), "bot.json")).catch(() => null) : null;
+  if (!p) return "";
+  return (await withFile(p, async (f, size) => {
+    if (size > BOT_MAX) return null;
+    const { buffer, bytesRead } = await f.read(Buffer.alloc(size), 0, size, 0);
+    return String(JSON.parse(buffer.toString("utf8", 0, bytesRead)).name ?? "");
+  })) ?? "";
 }
 
 /** 바뀌었는지만 싸게 확인. */
@@ -188,8 +194,9 @@ type Head = { epoch: string; last: number; bot: string; title: string; cwd: stri
 async function head(id: string): Promise<Head | null> {
   const [r] = await chats("SELECT s.epoch, s.last_sequence, r.record_json FROM journal_chat_state s JOIN agent_session_records r USING (session_id) WHERE s.session_id = ?", id);
   if (!r?.epoch) return null;
-  const rec = parse(r.record_json) ?? {}, at = rec.location ?? {};
-  return { epoch: String(r.epoch), last: Number(r.last_sequence), bot: clip(botName(rec.launchDirectory) || String(rec.provider ?? ""), 60), title: clip(String(rec.conversationName ?? rec.lastTurn?.prompt ?? ""), 60), cwd: String(rec.launchDirectory ?? ""), local: at.executionHostId === "local" && !at.wslDistro };
+  const rec = parse(r.record_json) ?? {}, at = rec.location ?? {}, local = at.executionHostId === "local" && !at.wslDistro;
+  // 다른 컴퓨터나 WSL에서 도는 채팅의 폴더는 이 컴퓨터의 폴더가 아니어서 bot.json을 읽지 않는다.
+  return { epoch: String(r.epoch), last: Number(r.last_sequence), bot: clip((local ? await botName(rec.launchDirectory) : "") || String(rec.provider ?? ""), 60), title: clip(String(rec.conversationName ?? rec.lastTurn?.prompt ?? ""), 60), cwd: String(rec.launchDirectory ?? ""), local };
 }
 
 /** all이면 /clear 앞의 것도 읽는다. */
