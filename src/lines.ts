@@ -130,13 +130,13 @@ export async function settle(all: Promise<unknown>[]): Promise<unknown[]> {
 
 /** 잘린 글의 전체를 나눠 받는다. ask(from)가 다음 조각을 주고, put에는 끝까지 받은 키만 넣는다. stale()이면 그사이 채팅이 바뀐 것이라 아무것도 넣지 않는다.
  * 다 받았으면 true. 도중에 끊기면(뒤 쪽이 null이거나 요청이 거절되거나 max 글자를 넘음) 끝까지 받은 키만 두고, 이어 받던 키(from.item)는 반만 왔을 수 있어 쓰지 않는다.
- * 워커는 채팅을 옮겼을 때도 null을 준다. 그래서 null이면 same()으로 채팅이 그대로인지 물어, 그대로일 때(받는 중에 글이 바뀜)만 받은 것을 둔다. */
+ * 워커는 채팅을 옮겼을 때도 null을 주고, 요청이 거절되는 사이에 옮겼을 수도 있다. 그래서 둘 다 same()으로 채팅이 그대로인지 물어, 그대로일 때만 받은 것을 둔다. 거절된 까닭은 그대로 던진다. */
 export async function pull(ask: (from?: Texts["next"]) => Promise<Texts | null>, put: (key: string, text: string) => void, stale: () => boolean, same: () => Promise<boolean>, max: number): Promise<boolean> {
   const got = new Map<string, string>();
   let from: Texts["next"], sum = 0;
   const some = () => { if (!stale()) for (const [k, v] of got) if (v && k !== from?.item) put(k, v); };
   do {
-    const r = await ask(from).catch((e) => { some(); throw e; });
+    const r = await ask(from).catch(async (e) => { if (got.size && !stale() && await same().catch(() => false)) some(); throw e; });
     if (stale()) return false;
     if (!r) { if (got.size && await same()) some(); return false; }
     for (const [k, v] of Object.entries(r.texts)) { got.set(k, (got.get(k) ?? "") + v); sum += v.length; }

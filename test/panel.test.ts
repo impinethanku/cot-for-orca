@@ -158,12 +158,30 @@ test("받는 중에 채팅을 옮겨 null이 오면 받던 글을 버리고, 채
   const run = async (same: boolean) => { const kept = new Map<string, string>(); assert.equal(await pull(ask, (k, v) => { kept.set(k, v); }, () => false, async () => same, 100), false); return [...kept]; };
   assert.deepEqual(await run(false), []);
   assert.deepEqual(await run(true), [["k1", "ONE"]]);
-  // 요청이 거절된 것이면 지금처럼 다 받은 글은 남긴다.
-  const kept = new Map<string, string>();
-  await assert.rejects(pull(async (from) => { if (from) throw new Error("busy"); return { texts: { k1: "ONE" }, next: { item: "k2", at: 0, of: 3 } }; }, (k, v) => { kept.set(k, v); }, () => false, async () => false, 100));
-  assert.deepEqual([...kept], [["k1", "ONE"]]);
   // 처음 요청부터 null이면 물을 것도 없다.
   let asked = 0;
   assert.equal(await pull(async () => null, () => {}, () => false, async () => { asked++; return true; }, 100), false);
+  assert.equal(asked, 0);
+});
+test("받는 중에 요청이 거절되면 채팅이 그대로일 때만 다 받은 글을 남기고, 거절된 까닭을 그대로 던짐", async () => {
+  const busy = new Error("busy");
+  const run = async (same: () => Promise<boolean>, stale = () => false) => {
+    const kept = new Map<string, string>();
+    const ask = async (from?: Texts["next"]): Promise<Texts | null> => { if (from) throw busy; return { texts: { k1: "ONE", k2: "tw" }, next: { item: "k2", at: 2, of: 3 } }; };
+    await assert.rejects(pull(ask, (k, v) => { kept.set(k, v); }, stale, same, 100), (e) => e === busy);
+    return [...kept];
+  };
+  // 채팅이 그대로면 다 받은 글은 남고, 반만 온 글은 버린다.
+  assert.deepEqual(await run(async () => true), [["k1", "ONE"]]);
+  // 그 사이 채팅을 옮겼으면 옛 채팅의 글을 두지 않는다.
+  assert.deepEqual(await run(async () => false), []);
+  // 물어보는 것도 거절되면 그대로인지 모르므로 두지 않는다. 던지는 것은 처음 거절된 까닭이다.
+  assert.deepEqual(await run(async () => { throw new Error("gone"); }), []);
+  // 물어보는 사이에 패널이 다른 채팅으로 바뀌어도 두지 않는다.
+  let moved = false;
+  assert.deepEqual(await run(async () => { moved = true; return true; }, () => moved), []);
+  // 받은 것이 없으면 묻지 않는다.
+  let asked = 0;
+  await assert.rejects(pull(async () => { throw busy; }, () => {}, () => false, async () => { asked++; return true; }, 100), (e) => e === busy);
   assert.equal(asked, 0);
 });
