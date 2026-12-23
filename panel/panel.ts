@@ -154,6 +154,8 @@ function fit(p: HTMLElement, l: Line) {
   const open = opened.has(l.key), tri = p.querySelector<HTMLButtonElement>(".tri")!, only = (on: boolean) => { p.classList.toggle("one", on); tri.disabled = on; };
   p.classList.toggle("open", open); only(false); tri.setAttribute("aria-expanded", String(open));
   if (!open) p.style.minHeight = "";
+  // 복사 단추가 새로 그릴 글이나 "외 N개" 안에 있었으면 지우지 않고 다시 그린 줄의 제자리로 옮긴다.
+  const had = !!p.querySelector("span")?.contains(copy) || !!p.querySelector("em")?.contains(copy), keepCopy = () => { if (had) { spot(p).append(copy); dock(p); } };
   if (open) {
     p.querySelector("em")?.remove(); const span = p.querySelector("span")!; span.title = "";
     span.replaceChildren(...l.parts.map((x) => piece(x, undefined, true)));
@@ -170,6 +172,7 @@ function fit(p: HTMLElement, l: Line) {
     });
     else p.style.minHeight = "";
     if (l.more) { const b = document.createElement("b"); b.textContent = t.more(l.more); span.prepend(b); }
+    keepCopy();
     return;
   }
   // 지금 하는 줄은 점 셋과 늘어나는 시간이 들어갈 자리를 미리 비운다. 도는 중에 사람이 보낸 글이 뒤에 와서 시간만 이 줄에 남는 동안은 그 시간이 지금 차지하는 폭만 비운다(reserve).
@@ -182,8 +185,6 @@ function fit(p: HTMLElement, l: Line) {
   // 한 가지 일이 한 줄에 다 들어가면 펼칠 것이 없다(시간 옆에서 말줄임으로 잘리면 펼칠 수 있게 시간 자리는 뺀다).
   only(l.parts.length === 1 && !l.more && !l.parts[0]!.cut && whole1(ink.measureText(joinParts(l.parts, 0, t)).width, room, how, wide, now));
   const shown = l.parts.slice(-n), rest = l.more + l.parts.length - n, span = p.querySelector("span")!;
-  // 복사 단추가 새로 그릴 글이나 "외 N개" 안에 있었으면 지우지 않고 다시 그린 줄의 제자리로 옮긴다.
-  const had = span.contains(copy) || !!p.querySelector("em")?.contains(copy);
   span.replaceChildren(); span.title = l.text;
   shown.forEach((part, i) => {
     if (i) span.append(" · ");
@@ -191,7 +192,7 @@ function fit(p: HTMLElement, l: Line) {
   });
   p.querySelector("em")?.remove();
   if (rest) { const em = document.createElement("em"); em.textContent = t.more(rest); em.title = l.text; if (l.moreBad || l.parts.slice(0, -n).some((x) => x.bad)) em.className = "bad"; span.after(em); }
-  if (had) { spot(p).append(copy); dock(p); }
+  keepCopy();
 }
 /** 내가 보낸 글: 누르면 줄바꿈까지 전체를 펼치고 다시 누르면 한 줄로 접는다. */
 function bubble(p: HTMLElement, l: Line) {
