@@ -17,9 +17,10 @@ const SECRET_TEXT = /-----BEGIN [A-Z ]*PRIVATE KEY|authorization["'`]?\]?\s*[:=]
 // 대소문자를 가려야 해서 값은 따로 본다(SECRET_TEXT는 대소문자를 가리지 않는다).
 const SHORT_AUTH = /authorization["'`]?\]?\s*[:=]\s*["'`]?(?:bearer|basic|token)\s+([-A-Za-z0-9._~+/]{8,}=*)|authorization["'`]\s*(?:,|=>)\s*["'`](?:bearer|basic|token)\s+([-A-Za-z0-9._~+/]{8,}=*)/gi;
 const SHORT_VALUE = /\d|[a-z][A-Z]|=$/;
-// 다만 낱말을 이어 쓴 자리 표시(accessToken, yourApiKey, YourToken)는 띄운다. 숫자도 =도 없이, 대문자로 나눈 조각이 모두 세 글자 이상(첫 조각은 소문자 두 글자부터)이고 모음이 있을 때만.
-const WORDS = /^(?:[a-z]{2,}|[A-Z][a-z]{2,})(?:[A-Z][a-z]{2,})+$/;
-const words = (v: string) => WORDS.test(v) && v.split(/(?=[A-Z])/).every((w) => /[aeiouy]/i.test(w));
+// 다만 예시에 쓰는 낱말을 이어 쓴 자리 표시(accessToken, yourApiKey, YourToken, clientSecret)는 띄운다. 숫자도 =도 없이 글자만이고, 대문자로 나눈 조각이 모두 아래 낱말일 때만.
+// 모양으로는 가르지 않는다(OpenSesame, SummerTime, AdminPass 같은 짧은 비밀값도 낙타 표기다). 애매하면 가리는 쪽이라 낱말은 꼭 필요한 것만 둔다.
+const WORDS = new Set("your my the access api auth bearer client id jwt key refresh secret session token user value here".split(" "));
+const words = (v: string) => /^[A-Za-z]+$/.test(v) && v.split(/(?=[A-Z])/).every((w) => WORDS.has(w.toLowerCase()));
 const secret = (all: string) => SECRET_TEXT.test(all) || [...all.matchAll(SHORT_AUTH)].some((m) => { const v = m[1] ?? m[2] ?? ""; return SHORT_VALUE.test(v) && !words(v); });
 // 여는 것만으로 실행되지 않는 종류만 기본 앱으로 연다. 스크립트 같은 나머지는 폴더에서 보여 준다.
 const SAFE = new Set(".png .jpg .jpeg .webp .gif .bmp .avif .pdf .md .txt .log .json .jsonl .csv .tsv .yaml .yml .docx .xlsx .pptx .mp4 .mov .webm .mp3 .wav .glb .blend".split(" "));

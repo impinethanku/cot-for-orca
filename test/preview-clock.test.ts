@@ -55,6 +55,16 @@ test("낱말을 이어 쓴 것처럼 보여도 숫자가 있거나 낱말이 아
   "Authorization: Bearer qLmZrTkPwVbN",
 ], true));
 
+test("낱말을 이어 쓴 짧은 비밀값은 안 띄우고, 자리 표시에 쓰는 낱말만 이어 쓴 값은 띄움", async () => {
+  await preview([
+    "Authorization: Token OpenSesame",
+    "Authorization: Bearer OpenSesame",
+    ...["SummerTime", "CorrectHorse", "AdminPass", "hunterPass", "PassWord", "iloveYou", "ProdSecret", "HelloWorld"].map((v) => `Authorization: Bearer ${v}`),
+    'headers.set("Authorization", "Token SummerTime");',
+  ], true);
+  await preview(["accessToken", "yourApiKey", "YourToken", "clientSecret", "clientId", "myRefreshToken"].map((v) => `Authorization: Bearer ${v}`), false);
+});
+
 test("숫자도 대문자도 없이 끝의 =만 있는 짧은 값도 안 띄움", () => preview([
   "Authorization: Basic abcdefgh=",
   "Authorization: Bearer abcdefghij==",
