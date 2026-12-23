@@ -94,6 +94,10 @@ export const reflow = (connected: boolean, open: boolean, flowed: number) => con
 
 /** 흐르는 시간 칸(글 shown, 시작 시각 data-from)을 다시 적을지. 글이 같아도 시작 시각이 다르면 다시 적는다(같은 분에 시작한 다른 묶음). 빈 칸의 시작 시각은 보지 않는다. */
 export const outdated = (shown: string | null, from: string | undefined, text: string, since: number) => shown !== text || (!!text && from !== String(since));
+/** 시간 칸에 적힌 시작과 끝 시각(data-from, data-to)이 새 시각과 다른지. */
+export const moved = (was: { from?: string; to?: string }, from: number, to: number) => was.from !== String(from) || was.to !== String(to);
+/** 기다린 시간 줄에서 다시 적을 것. 글이 같으면 글은 두지만, 시작과 끝 시각은 글과 따로 본다(다른 채팅의 줄이거나 하루가 넘어 글에 분이 없으면 글이 같아도 시각이 다르다). */
+export const anew = (shown: string | null, was: { from?: string; to?: string }, text: string, from: number, to: number) => ({ text: shown !== text, at: moved(was, from, to) });
 
 /** 보던 채팅에 이어 붙일 새 기록인지. epoch이나 감춘 /clear 앞부분(floor)이 바뀌면 처음부터 다시 그린다. take()와 poll()이 같이 쓴다. */
 export const sameChat = (a: Seen, b: Seen) => a?.id === b?.id && a?.epoch === b?.epoch && a?.floor === b?.floor;

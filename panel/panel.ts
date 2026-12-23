@@ -1,4 +1,4 @@
-import { clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, outdated, pull, reflow, sameChat, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
+import { anew, clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, outdated, pull, reflow, sameChat, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -49,8 +49,9 @@ function rule(p: HTMLElement) { p.hidden = !set.quiet || Number(p.dataset.ms) < 
 function waited(p: HTMLElement, from: number, to: number) {
   const text = idleText(to - from);
   p.dataset.ms = String(to - from); rule(p);
-  if (p.textContent === text) return;
-  const s = document.createElement("span"); p.ariaLabel = s.textContent = text; when(s, from, p === waiting ? 0 : to); p.replaceChildren(s);
+  const s = (p.firstElementChild ?? p.appendChild(document.createElement("span"))) as HTMLElement, end = p === waiting ? 0 : to, redo = anew(s.textContent, s.dataset, text, from, end);
+  if (redo.text) p.ariaLabel = s.textContent = text;
+  if (redo.at) when(s, from, end);
 }
 /** 시간에 마우스를 올리면 띄울 시작과 끝 시각. 아직 안 끝났으면 to는 0. */
 function when(e: HTMLElement, from: number, to: number) { e.dataset.from = String(from); e.dataset.to = String(to); }

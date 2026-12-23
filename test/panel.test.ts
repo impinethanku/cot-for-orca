@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, reflow, reserve, sameChat, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
+import { anew, clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, reflow, reserve, sameChat, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
 import type { Texts } from "../src/thoughts.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
@@ -137,6 +137,16 @@ test("흐르는 시간은 글이 같아도 시작 시각이 바뀌면 다시 적
   assert.equal(outdated("", undefined, "5초", 1000), true);
   assert.equal(outdated("5초", "1000", "", 0), true);
   assert.equal(outdated("", "1000", "", 31000), false);
+});
+test("기다린 시간은 글이 같아도 시작과 끝 시각을 새로 적음", () => {
+  // 다른 채팅으로 옮겼거나 하루가 넘어 글에 분이 없으면, 글은 "1일 2시간 대기"로 같은데 시작 시각은 다르다.
+  assert.deepEqual(anew("1일 2시간 대기", { from: "1000", to: "0" }, "1일 2시간 대기", 3_541_000, 0), { text: false, at: true });
+  assert.deepEqual(anew("5분 대기", { from: "1000", to: "301000" }, "5분 대기", 1000, 302_000), { text: false, at: true });
+  // 다 그대로면 아무것도 다시 적지 않고, 시간만 흘렀으면 글만 바꾼다.
+  assert.deepEqual(anew("5분 대기", { from: "1000", to: "0" }, "5분 대기", 1000, 0), { text: false, at: false });
+  assert.deepEqual(anew("5분 대기", { from: "1000", to: "0" }, "6분 대기", 1000, 0), { text: true, at: false });
+  // 새로 만든 빈 줄은 둘 다 적는다.
+  assert.deepEqual(anew("", {}, "5분 대기", 1000, 301_000), { text: true, at: true });
 });
 test("시간 글의 폭은 화면처럼 숫자 폭을 같게 재고, 숫자만 바뀐 글은 다시 재지 않음", () => {
   // 화면(tabular-nums)에 그려 잰 폭. Mac에서 캔버스는 "11분 11초"를 46.40px, "18분 38초"를 52.55px로 재지만 화면은 둘 다 54.38px이다.
