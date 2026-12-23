@@ -136,17 +136,26 @@ export async function settle(all: Promise<unknown>[]): Promise<unknown[]> {
   return (await Promise.allSettled(all)).flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
 }
 
+/** pull()이 same()의 답을 기다리는 한도(밀리초). 워커는 기록 파일이 바쁘면 여는 데만 1초 넘게 걸릴 때가 있어 그보다 길게, 복사는 누른 뒤 5초 안에만 되므로 그보다 짧게 잡는다. */
+const SAME_WAIT = 3000;
+/** ask의 답을 wait까지만 기다린다. 늦으면 false. 늦게 온 답은 거절이어도 버리고, 먼저 끝나면 타이머도 남기지 않는다. */
+export async function within(ask: Promise<boolean>, wait: number): Promise<boolean> {
+  let cap: ReturnType<typeof setTimeout> | undefined;
+  const over = new Promise<boolean>((done) => { cap = setTimeout(() => done(false), wait); });
+  try { return await Promise.race([ask, over]); } finally { clearTimeout(cap); }
+}
+
 /** 잘린 글의 전체를 나눠 받는다. ask(from)가 다음 조각을 주고, put에는 끝까지 받은 키만 넣는다. stale()이면 그사이 채팅이 바뀐 것이라 아무것도 넣지 않는다.
  * 다 받았으면 true. 도중에 끊기면(뒤 쪽이 null이거나 요청이 거절되거나 max 글자를 넘음) 끝까지 받은 키만 두고, 이어 받던 키(from.item)는 반만 왔을 수 있어 쓰지 않는다.
- * 워커는 채팅을 옮겼을 때도 null을 주고, 요청이 거절되는 사이에 옮겼을 수도 있다. 그래서 둘 다 same()으로 채팅이 그대로인지 물어, 그대로일 때만 받은 것을 둔다. 거절된 까닭은 그대로 던진다. */
-export async function pull(ask: (from?: Texts["next"]) => Promise<Texts | null>, put: (key: string, text: string) => void, stale: () => boolean, same: () => Promise<boolean>, max: number): Promise<boolean> {
+ * 워커는 채팅을 옮겼을 때도 null을 주고, 요청이 거절되는 사이에 옮겼을 수도 있다. 그래서 둘 다 same()으로 채팅이 그대로인지 물어, 그대로일 때만 받은 것을 둔다. wait 안에 답이 없으면 그대로인지 모르는 것으로 보고 두지 않는다. 거절된 까닭은 그대로 던진다. */
+export async function pull(ask: (from?: Texts["next"]) => Promise<Texts | null>, put: (key: string, text: string) => void, stale: () => boolean, same: () => Promise<boolean>, max: number, wait = SAME_WAIT): Promise<boolean> {
   const got = new Map<string, string>();
   let from: Texts["next"], sum = 0;
   const some = () => { if (!stale()) for (const [k, v] of got) if (v && k !== from?.item) put(k, v); };
   do {
-    const r = await ask(from).catch(async (e) => { if (got.size && !stale() && await same().catch(() => false)) some(); throw e; });
+    const r = await ask(from).catch(async (e) => { if (got.size && !stale() && await within(same(), wait).catch(() => false)) some(); throw e; });
     if (stale()) return false;
-    if (!r) { if (got.size && await same()) some(); return false; }
+    if (!r) { if (got.size && await within(same(), wait)) some(); return false; }
     for (const [k, v] of Object.entries(r.texts)) { got.set(k, (got.get(k) ?? "") + v); sum += v.length; }
     from = r.next;
   } while (from && sum < max);

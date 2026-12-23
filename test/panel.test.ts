@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anew, clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, reflow, reserve, sameChat, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
+import { anew, clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, reflow, reserve, sameChat, settle, share, sink, spare, stick, whole1, within } from "../src/lines.ts";
 import type { Texts } from "../src/thoughts.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
@@ -194,6 +194,30 @@ test("받는 중에 요청이 거절되면 채팅이 그대로일 때만 다 받
   let asked = 0;
   await assert.rejects(pull(async () => { throw busy; }, () => {}, () => false, async () => { asked++; return true; }, 100), (e) => e === busy);
   assert.equal(asked, 0);
+});
+test("채팅이 그대로인지 묻는 답이 안 와도 한도가 지나면 받은 글을 버리고 끝남", async () => {
+  const busy = new Error("busy"), wait = 20;
+  // 끝나지 않으면 시험이 멈추지 않고 "stuck"이 된다.
+  const ends = async (p: Promise<unknown>) => { let cap: ReturnType<typeof setTimeout> | undefined; try { return await Promise.race([p.then((v) => v, (e) => e), new Promise((done) => { cap = setTimeout(done, 1000, "stuck"); })]); } finally { clearTimeout(cap); } };
+  for (const refuse of [true, false]) for (const late of ["yes", "no answer", "refused"]) {
+    const kept = new Map<string, string>();
+    let answer = () => {};
+    const same = () => new Promise<boolean>((done, fail) => { answer = () => { if (late === "yes") done(true); else if (late === "refused") fail(new Error("late")); }; });
+    const ask = async (from?: Texts["next"]): Promise<Texts | null> => { if (!from) return { texts: { k1: "ONE", k2: "tw" }, next: { item: "k2", at: 2, of: 3 } }; if (refuse) throw busy; return null; };
+    // 거절된 길은 처음 거절된 까닭을, null 답의 길은 false를 준다.
+    assert.equal(await ends(pull(ask, (k, v) => { kept.set(k, v); }, () => false, same, 100, wait)), refuse ? busy : false);
+    assert.deepEqual([...kept], []);
+    // 늦게 온 답은 아무 일도 하지 않는다(받지 않은 거절도 남기지 않는다).
+    answer(); await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual([...kept], []);
+  }
+});
+test("한도 안에 온 답은 그대로 쓰고 타이머를 남기지 않음", async () => {
+  const timers = () => process.getActiveResourcesInfo().filter((x) => x === "Timeout").length, had = timers();
+  assert.equal(await within(Promise.resolve(true), 60_000), true);
+  assert.equal(await within(Promise.resolve(false), 60_000), false);
+  await assert.rejects(within(Promise.reject(new Error("gone")), 60_000), /gone/);
+  assert.equal(timers(), had);
 });
 test("감춘 /clear 앞부분이 바뀌면 이어 붙일 기록이 아님", () => {
   const seen = { id: "a", epoch: "e", floor: 0 };
