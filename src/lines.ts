@@ -68,7 +68,7 @@ export function clockReserve<L extends { kind: string; ms?: number }>(l: L, line
  * 도는 중에 사람이 보낸 글이 뒤에 와서 흐르는 시간만 그 줄에 남은 동안(flow)은 그 시간이 지금 차지하는 폭만 비운다("flow"). 점 셋은 그 줄에 없으니 그 몫은 비우지 않는다. */
 export const reserve = (live: boolean, flow: boolean): Reserve => (!live ? "time" : flow ? "flow" : "dots");
 export type Reserve = "time" | "dots" | "flow";
-/** 일의 수를 셀 때 쓸 폭. room은 줄의 글 자리, guess는 어림한 시간 폭(끝난 줄의 시간, 또는 점 셋과 늘어나는 시간), now는 흐르는 시간이 지금 차지하는 폭. */
+/** 일의 수를 셀 때 쓸 폭. room은 줄의 글 자리, guess는 끝난 줄의 시간 폭, 또는 점 셋과 늘어나는 시간의 폭, now는 흐르는 시간이 지금 차지하는 폭. */
 export const spare = (room: number, how: Reserve, guess: number, now: number) => room - (how === "flow" ? now : guess);
 /** 끝에서부터 보일 일의 수. width(n)은 끝의 n개를 이은 글(남은 수 "외 N개" 포함)의 폭. 다 안 들어가면 오래된 일부터 넘기고, 가장 최근 일 하나는 늘 남긴다. */
 export function fitCount(parts: number, width: (n: number) => number, space: number): number {
@@ -76,9 +76,8 @@ export function fitCount(parts: number, width: (n: number) => number, space: num
   while (n < parts && width(n + 1) <= space) n++;
   return n;
 }
-/** 한 가지 일(글 폭 width)이 시간 옆에 다 보여 펼칠 것이 없는지. 어림한 시간 폭 옆은 조금(10px) 넘쳐도 다 보이는 것으로 친다.
- * 흐르는 시간은 실제 폭이라 넘치면 글 끝이 잘린 것이고, 그러면 펼칠 수 있게 둔다. */
-export const whole1 = (width: number, room: number, how: Reserve, guess: number, now: number) => width <= spare(room, how, guess, now) + (how === "flow" ? 0 : 10);
+/** 한 가지 일(글 폭 width)이 시간 옆에 다 보여 펼칠 것이 없는지. 시간과 점 셋의 폭은 화면에서 잰 것이라 넘치면 글 끝이 잘린 것이고, 그러면 펼칠 수 있게 둔다. */
+export const whole1 = (width: number, room: number, how: Reserve, guess: number, now: number) => width <= spare(room, how, guess, now);
 /** 시간 글(끝난 시간, 흐르는 시간, 점 셋 자리)이 줄에서 차지하는 폭: 글 폭과 앞 간격 8px. 빈 글은 0.
  * 화면은 시간의 숫자 폭을 모두 같게(tabular-nums) 그려 숫자만 다른 글은 폭이 같다. 그래서 숫자를 0으로 바꾼 꼴마다 measure(화면처럼 그려 재기)로 한 번만 재고, 같은 자릿수에서는 매초 같은 폭을 준다. */
 export function clockWide(text: string, measured: Map<string, number>, measure: (text: string) => number): number {

@@ -96,6 +96,12 @@ const ink = document.createElement("canvas").getContext("2d")!;
 const ruler = document.createElement("time"), measured = new Map<string, number>();
 ruler.style.cssText = "position: absolute; visibility: hidden; white-space: nowrap; font-weight: 400; font-variant-numeric: tabular-nums";
 const timeWide = (text: string) => clockWide(text, measured, (s) => { ruler.textContent = s; document.body.append(ruler); const w = ruler.getBoundingClientRect().width; ruler.remove(); return w; });
+/** 점 셋과 그 옆 시간(text)의 폭. 점은 글자가 아니라 그려 넣은 것이라 화면의 점 셋을 그대로 복제해 잰다. */
+const dotsWide = (text: string) => clockWide(`${text}.....`, measured, () => {
+  const box = dots.cloneNode(true) as HTMLElement; box.querySelector(".copy")?.remove(); box.querySelector("time")!.textContent = text;
+  box.style.cssText = `position: absolute; visibility: hidden; font-size: ${ruler.style.fontSize}; --size: ${set.size / 100}`;
+  document.body.append(box); const w = box.getBoundingClientRect().width; box.remove(); return w;
+});
 let room = 0;
 function measure() {
   const css = getComputedStyle(list);
@@ -168,14 +174,16 @@ function fit(p: HTMLElement, l: Line) {
   }
   // 지금 하는 줄은 점 셋과 늘어나는 시간이 들어갈 자리를 미리 비운다. 도는 중에 사람이 보낸 글이 뒤에 와서 시간만 이 줄에 남는 동안은 그 시간이 지금 차지하는 폭만 비운다(reserve).
   // 그 시간이 도는 동안 길어지면 tick()이 이 줄을 다시 맞춘다(data-flow는 여기서 뺀 폭).
-  const how = clockReserve(l, lines, drawn, set.tools, !!chat?.since, chat?.state === "done"), running = set.clock ? hm(0) : t.span(0, 59, 59);
-  const time = how === "time" ? timeText(l.at ?? 0, l.ms ?? 0) : how === "dots" ? `${running}.....` : "", wide = timeWide(time);
+  const how = clockReserve(l, lines, drawn, set.tools, !!chat?.since, chat?.state === "done"), running = set.clock ? hm(chat?.since ?? Date.now()) : t.span(0, 59, 59);
+  const wide = how === "time" ? timeWide(timeText(l.at ?? 0, l.ms ?? 0)) : how === "dots" ? dotsWide(running) : 0;
   const flowText = how === "flow" ? timeText(chat!.since!, Date.now() - chat!.since!, true) : "", now = timeWide(flowText);
   if (how === "flow") p.dataset.flow = String(now); else delete p.dataset.flow;
   const n = fitCount(l.parts.length, (k) => ink.measureText(joinParts(l.parts.slice(-k), l.more + l.parts.length - k, t)).width, spare(room, how, wide, now));
   // 한 가지 일이 한 줄에 다 들어가면 펼칠 것이 없다(시간 옆에서 말줄임으로 잘리면 펼칠 수 있게 시간 자리는 뺀다).
   only(l.parts.length === 1 && !l.more && !l.parts[0]!.cut && whole1(ink.measureText(joinParts(l.parts, 0, t)).width, room, how, wide, now));
   const shown = l.parts.slice(-n), rest = l.more + l.parts.length - n, span = p.querySelector("span")!;
+  // 복사 단추가 새로 그릴 글이나 "외 N개" 안에 있었으면 지우지 않고 다시 그린 줄의 제자리로 옮긴다.
+  const had = span.contains(copy) || !!p.querySelector("em")?.contains(copy);
   span.replaceChildren(); span.title = l.text;
   shown.forEach((part, i) => {
     if (i) span.append(" · ");
@@ -183,6 +191,7 @@ function fit(p: HTMLElement, l: Line) {
   });
   p.querySelector("em")?.remove();
   if (rest) { const em = document.createElement("em"); em.textContent = t.more(rest); em.title = l.text; if (l.moreBad || l.parts.slice(0, -n).some((x) => x.bad)) em.className = "bad"; span.after(em); }
+  if (had) { spot(p).append(copy); dock(p); }
 }
 /** 내가 보낸 글: 누르면 줄바꿈까지 전체를 펼치고 다시 누르면 한 줄로 접는다. */
 function bubble(p: HTMLElement, l: Line) {

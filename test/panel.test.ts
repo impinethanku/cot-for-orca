@@ -98,9 +98,10 @@ test("흐르는 시간 옆에서 한 가지 일의 글이 잘리면 펼칠 수 �
   // 시간이 도는 동안 길어져 잘리게 된 때도 같다.
   assert.equal(whole1(150, 220, "flow", 60, 64), true);
   assert.equal(whole1(150, 220, "flow", 60, 80), false);
-  // 어림한 폭 옆은 지금처럼 10px까지 봐준다.
-  assert.equal(whole1(165, 220, "time", 60, 0), true);
-  assert.equal(whole1(171, 220, "dots", 60, 0), false);
+  // 끝난 시간과 점 셋 옆도 1px이라도 넘치면 잘린 것이다.
+  assert.equal(whole1(160, 220, "time", 60, 0), true);
+  assert.equal(whole1(161, 220, "time", 60, 0), false);
+  assert.equal(whole1(161, 220, "dots", 60, 0), false);
 });
 test("일의 수를 셀 때와 시간을 붙일 때 흐르는 시간의 자리를 같은 조건으로 봄", () => {
   const thought = { kind: "thought", ms: 1000 }, work: { kind: string; ms?: number } = { kind: "work" }, ask = { kind: "ask" }, lines = [thought, work, ask];
