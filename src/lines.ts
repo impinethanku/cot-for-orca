@@ -92,6 +92,9 @@ export function clockWide(text: string, measured: Map<string, number>, measure: 
  * 이미 없어진 줄(다시 그려졌거나 지워짐), 펼친 줄, 흐르는 시간 없이 이미 다시 맞춘 줄(뺀 폭이 없음)은 다시 맞추지 않는다. */
 export const reflow = (connected: boolean, open: boolean, flowed: number) => connected && !open && flowed > 0;
 
+/** 흐르는 시간 칸(글 shown, 시작 시각 data-from)을 다시 적을지. 글이 같아도 시작 시각이 다르면 다시 적는다(같은 분에 시작한 다른 묶음). 빈 칸의 시작 시각은 보지 않는다. */
+export const outdated = (shown: string | null, from: string | undefined, text: string, since: number) => shown !== text || (!!text && from !== String(since));
+
 /** take()가 같은 자리의 줄을 바꿔 넣은 뒤 맨 아래로 갈지. 따라가던 중(follow)은 줄이 길어지기 전에 잰 값을 받는다. 위로 올려 읽는 중이면 그대로 둔다. */
 export const stick = (follow: boolean, replaced: boolean) => follow && replaced;
 

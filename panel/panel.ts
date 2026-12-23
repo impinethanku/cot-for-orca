@@ -1,4 +1,4 @@
-import { clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, pull, reflow, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
+import { clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, outdated, pull, reflow, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -318,19 +318,21 @@ function tick() {
   const el = dots.querySelector<HTMLElement>("time")!, s = dots.isConnected && at === "dots" ? Date.now() - chat!.since! : 0, text = timeText(chat?.since ?? 0, s, true);
   const row = typeof at === "number" ? list.querySelector<HTMLElement>(`p.work[data-key="${CSS.escape(lines[at]!.key)}"]`) : null, ft = row ? timeText(chat!.since!, Date.now() - chat!.since!, true) : "";
   wait4();
-  if (el.textContent === text && (row && ft ? flow.parentElement === row && flow.firstChild!.textContent === ft : !flow.isConnected)) return;
+  const since = chat?.since ?? 0, old = outdated(el.textContent, el.dataset.from, text, since), oldFlow = () => outdated(flow.firstChild!.textContent, flow.dataset.from, ft, since);
+  if (!old && (row && ft ? flow.parentElement === row && !oldFlow() : !flow.isConnected)) return;
   const tall = list.scrollHeight;
   if (!row || !ft) unflow();
   else {
     if (flow.parentElement !== row) { unflow(); const before = row.querySelector(":scope > .copy, :scope > small, :scope > .dots"); if (before) before.before(flow); else row.append(flow); }
+    if (oldFlow()) when(flow, since, 0);
     if (flow.firstChild!.textContent !== ft) {
-      flow.firstChild!.textContent = ft; when(flow, chat!.since!, 0);
+      flow.firstChild!.textContent = ft;
       // 시간이 길어지거나 짧아져 폭이 바뀌면 보이는 일의 수와 펼치기 단추를 다시 맞춘다.
       const l = lines[at as number]!;
       if (!opened.has(l.key) && row.dataset.flow !== String(timeWide(ft))) fit(row, l);
     }
   }
-  if (el.textContent !== text) { el.textContent = text; if (text) when(el, chat!.since!, 0); }
+  if (old) { if (el.textContent !== text) el.textContent = text; if (text) when(el, since, 0); }
   if (follow && list.scrollHeight !== tall) toBottom(false);
 }
 /** 지금 사람을 기다리는 중이면 맨 아래에 기다린 시간을 센다. 답을 보내면 기록에서 온 같은 줄로 바뀐다. */

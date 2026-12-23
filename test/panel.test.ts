@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clockReserve, clockWide, evict, fitCount, flowAt, pull, reflow, reserve, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
+import { clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, reflow, reserve, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
 import type { Texts } from "../src/thoughts.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
@@ -126,6 +126,17 @@ test("흐르던 시간이 줄에서 빠지면 비워 둔 폭을 돌려받게 그
   // 다시 그려졌거나 지워진 줄, 펼친 줄은 맞추지 않는다.
   assert.equal(reflow(false, false, 62.38), false);
   assert.equal(reflow(true, true, 62.38), false);
+});
+test("흐르는 시간은 글이 같아도 시작 시각이 바뀌면 다시 적음", () => {
+  // 시각 보기에서 같은 분에 시작한 다른 도구 묶음: 글은 같지만 마우스를 올리면 걸린 시간이 다르다.
+  assert.equal(outdated("오전 9:00", "1000", "오전 9:00", 31000), true);
+  // 글과 시작 시각이 다 그대로면 매초 다시 적지 않는다.
+  assert.equal(outdated("오전 9:00", "1000", "오전 9:00", 1000), false);
+  assert.equal(outdated("5초", "1000", "6초", 1000), true);
+  // 아직 적은 적이 없는 칸, 지워야 할 칸, 비어 있는 칸.
+  assert.equal(outdated("", undefined, "5초", 1000), true);
+  assert.equal(outdated("5초", "1000", "", 0), true);
+  assert.equal(outdated("", "1000", "", 31000), false);
 });
 test("시간 글의 폭은 화면처럼 숫자 폭을 같게 재고, 숫자만 바뀐 글은 다시 재지 않음", () => {
   // 화면(tabular-nums)에 그려 잰 폭. Mac에서 캔버스는 "11분 11초"를 46.40px, "18분 38초"를 52.55px로 재지만 화면은 둘 다 54.38px이다.
