@@ -1,4 +1,4 @@
-import { clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, outdated, pull, reflow, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
+import { clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, outdated, pull, reflow, sameChat, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -431,7 +431,7 @@ function play() {
 }
 
 function take(next: Chat | null) {
-  const same = chat?.id === next?.id && chat?.epoch === next?.epoch && chat?.floor === next?.floor, old = lines;
+  const same = sameChat(chat, next), old = lines;
   // 고르는 중이면 같은 채팅의 새 기록은 손대지 않는다. chat.rev가 그대로라 다음 확인에서 다시 받는다.
   if (same && holding()) return;
   chat = next; lines = next ? toLines(next.items) : [];
@@ -490,7 +490,8 @@ async function poll(calm = false) {
     const r = (await orca.plugin.request("read", (chat ? { id: chat.id, rev: chat.rev, limit, keep: set.keep } : { limit, keep: set.keep }) as never)) as { same?: true; why?: Why; chat?: Chat };
     // 펼쳐 둔 줄의 원문은 다시 그리기 전에 받는다. 그린 뒤에 받으면 그사이 줄이 한 줄로 줄어 화면이 튄다.
     // 0.5초 안에 안 오면 새로 고침을 미루지 않는다. 늦은 원문은 그 줄을 그릴 때의 load가 채운다. 기다린 시간은 쉬는 시간 계산에서 뺀다.
-    if (r.chat && r.chat.id === chat?.id && r.chat.epoch === chat.epoch) {
+    // take()가 처음부터 다시 그릴 기록이면(sameChat) 곧 지워질 줄이라 기다리지 않는다.
+    if (r.chat && sameChat(chat, r.chat)) {
       const originals = load(r.chat.items.flatMap((i) => (opened.has(i.id) ? (i.parts ?? []).flatMap((x) => x.cut ?? []) : []))).catch(report), from = performance.now();
       let cap: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([originals, new Promise((done) => { cap = setTimeout(done, 500); })]);

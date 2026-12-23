@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, reflow, reserve, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
+import { clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, reflow, reserve, sameChat, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
 import type { Texts } from "../src/thoughts.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
@@ -184,4 +184,17 @@ test("받는 중에 요청이 거절되면 채팅이 그대로일 때만 다 받
   let asked = 0;
   await assert.rejects(pull(async () => { throw busy; }, () => {}, () => false, async () => { asked++; return true; }, 100), (e) => e === busy);
   assert.equal(asked, 0);
+});
+test("감춘 /clear 앞부분이 바뀌면 이어 붙일 기록이 아님", () => {
+  const seen = { id: "a", epoch: "e", floor: 0 };
+  assert.equal(sameChat(seen, { ...seen }), true);
+  // "/clear 뒤에도 남기기"를 끄면 floor만 바뀐다: 곧 지워질 줄의 원문을 기다리지 않는다.
+  assert.equal(sameChat(seen, { ...seen, floor: 7 }), false);
+  assert.equal(sameChat({ ...seen, floor: 7 }, seen), false);
+  assert.equal(sameChat(seen, { ...seen, id: "b" }), false);
+  assert.equal(sameChat(seen, { ...seen, epoch: "f" }), false);
+  // 채팅이 없다가 생기거나 없어지면 다르고, 계속 없으면 같다.
+  assert.equal(sameChat(null, seen), false);
+  assert.equal(sameChat(seen, null), false);
+  assert.equal(sameChat(null, null), true);
 });
