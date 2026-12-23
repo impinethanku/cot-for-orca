@@ -92,6 +92,8 @@ const toLines = (items: Item[]): Line[] =>
 
 /** 한 줄에 들어가는 만큼 최근 것부터 보여 주고, 못 들어간 개수만 "외 N개"로 적는다. */
 const ink = document.createElement("canvas").getContext("2d")!;
+/** 흐르는 시간이 줄에서 차지하는 폭: 글 폭과 앞 간격 8px, 그리고 잰 폭과 그려진 폭이 어긋나는 1~2px의 몫 2px. */
+const flowWide = (text: string) => ink.measureText(text).width + 10;
 let room = 0;
 function measure() {
   const css = getComputedStyle(list);
@@ -166,7 +168,7 @@ function fit(p: HTMLElement, l: Line) {
   const at = chat?.since ? clockAt(lines, set.tools) : null, flowing = typeof at === "number" && lines[at] === l;
   const live = l.ms === undefined && chat?.state !== "done" && (lines[lines.length - 1] === l || flowing), how = reserve(live, flowing), running = set.clock ? hm(0) : t.span(0, 59, 59);
   const time = how === "time" ? timeText(l.at ?? 0, l.ms ?? 0) : how === "dots" ? `${running}.....` : "", wide = time ? ink.measureText(time).width + 8 : 0;
-  const flowText = how === "flow" ? timeText(chat!.since!, Date.now() - chat!.since!, true) : "", now = flowText ? ink.measureText(flowText).width + 8 : 0;
+  const flowText = how === "flow" ? timeText(chat!.since!, Date.now() - chat!.since!, true) : "", now = flowText ? flowWide(flowText) : 0;
   if (how === "flow") p.dataset.flow = String(now); else delete p.dataset.flow;
   const n = fitCount(l.parts.length, (k) => ink.measureText(joinParts(l.parts.slice(-k), l.more + l.parts.length - k, t)).width, spare(room, how, wide, now));
   // 한 가지 일이 한 줄에 다 들어가면 펼칠 것이 없다(시간 옆에서 말줄임으로 잘리면 펼칠 수 있게 시간 자리는 뺀다).
@@ -275,7 +277,7 @@ function mark() {
   if (home && about) {
     dots.title = about;
     if (dots.parentElement !== home || (home === list && !chat?.idle && list.lastElementChild !== dots)) {
-      // 점 셋 위에 복사 단추가 있었으면 unflow()처럼 지우지 않고 원래 줄의 제자리로 옮긴다(마우스가 단추 위에 있어도 그대로 눌린다).
+      // 점 셋 위에 복사 단추가 있었으면 unflow()처럼 지우지 않고 원래 줄의 제자리로 옮긴다.
       const row = dots.parentElement, had = dots.contains(copy);
       home.append(dots);
       if (had && row?.isConnected && row !== list) { spot(row).append(copy); dock(row); } else if (had) copy.remove();
@@ -310,7 +312,7 @@ function tick() {
       flow.firstChild!.textContent = ft; when(flow, chat!.since!, 0);
       // 시간이 길어지거나 짧아져 폭이 바뀌면 보이는 일의 수와 펼치기 단추를 다시 맞춘다.
       const l = lines[at as number]!;
-      if (!opened.has(l.key) && row.dataset.flow !== String(ink.measureText(ft).width + 8)) fit(row, l);
+      if (!opened.has(l.key) && row.dataset.flow !== String(flowWide(ft))) fit(row, l);
     }
   }
   if (el.textContent !== text) { el.textContent = text; if (text) when(el, chat!.since!, 0); }
