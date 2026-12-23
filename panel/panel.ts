@@ -272,7 +272,15 @@ function mark() {
   // 한 일이 마지막이면 그 줄 끝에, 방금 질문을 보내 아직 생각이 없으면 그 아래 새 줄에 둔다.
   const rows = list.querySelectorAll<HTMLElement>(`p[data-key]:not(.skip, [hidden]${set.tools ? "" : ", .work"})`), end = rows[rows.length - 1];
   const home = end?.classList.contains("work") ? end : last ?? (tail ? list : undefined);
-  if (home && about) { dots.title = about; if (dots.parentElement !== home || (home === list && !chat?.idle && list.lastElementChild !== dots)) { if (dots.contains(copy)) copy.remove(); home.append(dots); } } else dots.remove();
+  if (home && about) {
+    dots.title = about;
+    if (dots.parentElement !== home || (home === list && !chat?.idle && list.lastElementChild !== dots)) {
+      // 점 셋 위에 복사 단추가 있었으면 unflow()처럼 지우지 않고 원래 줄의 제자리로 옮긴다(마우스가 단추 위에 있어도 그대로 눌린다).
+      const row = dots.parentElement, had = dots.contains(copy);
+      home.append(dots);
+      if (had && row?.isConnected && row !== list) { spot(row).append(copy); dock(row); } else if (had) copy.remove();
+    }
+  } else dots.remove();
   pin(); tick();
   status("", done ? t.doneAria : about);
 }
