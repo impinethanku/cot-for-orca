@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evict, fitCount, pull, reserve, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
+import { clockReserve, clockWide, evict, fitCount, flowAt, pull, reflow, reserve, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
 import type { Texts } from "../src/thoughts.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
@@ -101,6 +101,45 @@ test("흐르는 시간 옆에서 한 가지 일의 글이 잘리면 펼칠 수 �
   // 어림한 폭 옆은 지금처럼 10px까지 봐준다.
   assert.equal(whole1(165, 220, "time", 60, 0), true);
   assert.equal(whole1(171, 220, "dots", 60, 0), false);
+});
+test("일의 수를 셀 때와 시간을 붙일 때 흐르는 시간의 자리를 같은 조건으로 봄", () => {
+  const thought = { kind: "thought", ms: 1000 }, work: { kind: string; ms?: number } = { kind: "work" }, ask = { kind: "ask" }, lines = [thought, work, ask];
+  // 사람이 보낸 글까지 다 그렸으면 흐르는 시간만 그 도구 줄에 남는다.
+  assert.equal(flowAt(lines, 3, true, true), 1);
+  assert.equal(clockReserve(work, lines, 3, true, true, false), "flow");
+  // 밀린 줄을 그리는 중이거나 글을 고르는 동안은 사람 글이 아직 안 그려져 점 셋이 그 도구 줄에 있다: 흐르는 시간 자리가 아니라 점 셋 자리를 비운다.
+  assert.equal(flowAt(lines, 2, true, true), null);
+  assert.equal(clockReserve(work, lines, 2, true, true, false), "dots");
+  // 그 밖에는 지금과 같다.
+  assert.equal(clockReserve(work, lines, 3, true, false, false), "time");
+  assert.equal(clockReserve(work, lines, 3, true, true, true), "time");
+  assert.equal(clockReserve(work, [thought, work], 2, true, true, false), "dots");
+  assert.equal(clockReserve(work, [thought, work, thought], 2, true, true, false), "time");
+});
+test("흐르던 시간이 줄에서 빠지면 비워 둔 폭을 돌려받게 그 줄을 다시 맞춤", () => {
+  // since가 없어지거나, 사람 글 뒤에 생각이 와서 점 셋 옆으로 가거나, 5초가 안 돼 글이 비면 흐르는 시간만 빠진다.
+  assert.equal(reflow(true, false, 62.38), true);
+  // 시간이 확정돼 이미 흐르는 시간 없이 다시 맞춘 줄(data-flow 없음)이나 비운 폭이 없던 줄은 두 번 맞추지 않는다.
+  assert.equal(reflow(true, false, Number(undefined)), false);
+  assert.equal(reflow(true, false, 0), false);
+  // 다시 그려졌거나 지워진 줄, 펼친 줄은 맞추지 않는다.
+  assert.equal(reflow(false, false, 62.38), false);
+  assert.equal(reflow(true, true, 62.38), false);
+});
+test("시간 글의 폭은 화면처럼 숫자 폭을 같게 재고, 숫자만 바뀐 글은 다시 재지 않음", () => {
+  // 화면(tabular-nums)에 그려 잰 폭. Mac에서 캔버스는 "11분 11초"를 46.40px, "18분 38초"를 52.55px로 재지만 화면은 둘 다 54.38px이다.
+  const screen: Record<string, number> = { "11분 11초": 54.38, "18분 38초": 54.38, "11m 11s": 50.34 }, asked: string[] = [], measured = new Map<string, number>();
+  const draw = (s: string) => { asked.push(s); return screen[s]!; };
+  assert.equal(clockWide("11분 11초", measured, draw), 62.38);
+  // 같은 자릿수의 다음 초는 같은 폭이라 줄을 매초 다시 맞추지 않는다.
+  assert.equal(clockWide("18분 38초", measured, draw), 62.38);
+  assert.deepEqual(asked, ["11분 11초"]);
+  assert.equal(clockWide("11m 11s", measured, draw), 58.34);
+  assert.equal(clockWide("", measured, draw), 0);
+  assert.deepEqual(asked, ["11분 11초", "11m 11s"]);
+  // 캔버스로 잰 폭(46.40px)으로는 다 보인다고 봤을 일이, 화면의 폭으로는 잘려 펼칠 수 있게 남는다.
+  assert.equal(whole1(140, 200, "flow", 0, 46.40 + 10), true);
+  assert.equal(whole1(140, 200, "flow", 0, clockWide("11분 11초", measured, draw)), false);
 });
 test("받는 중에 채팅을 옮겨 null이 오면 받던 글을 버리고, 채팅이 그대로면 다 받은 글은 남김", async () => {
   const ask = async (from?: Texts["next"]): Promise<Texts | null> => (from ? null : { texts: { k1: "ONE", k2: "tw" }, next: { item: "k2", at: 2, of: 3 } });

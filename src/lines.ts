@@ -55,6 +55,15 @@ export function clockAt(lines: { kind: string; ms?: number }[], tools: boolean):
   return !tools ? null : i < lines.length - 1 ? i : "dots";
 }
 
+/** 흐르는 시간을 지금 둘 곳(clockAt). 밀린 줄이 남은 동안(play()가 그리는 중이거나 글을 고르는 중)은 사람이 보낸 글이 아직 안 그려져 점 셋이 그 도구 줄에 있으므로 null이다.
+ * fit()과 tick()이 같이 쓴다. since가 없어도 null. */
+export const flowAt = (lines: { kind: string; ms?: number }[], drawn: number, tools: boolean, since: boolean) => (since && drawn >= lines.length ? clockAt(lines, tools) : null);
+/** 도구 줄 l에서 비워 둘 시간 자리(reserve). 지금 도는 줄은 마지막 줄이거나, 흐르는 시간만 남은 줄(flowAt)이거나, 흐르는 시간이 갈 줄인데 뒤의 사람 글이 아직 안 그려져 점 셋이 붙어 있는 줄이다. done은 답변이 끝난 것. */
+export function clockReserve<L extends { kind: string; ms?: number }>(l: L, lines: L[], drawn: number, tools: boolean, since: boolean, done: boolean): Reserve {
+  const at = flowAt(lines, drawn, tools, since), flowing = typeof at === "number" && lines[at] === l;
+  const due = since && drawn < lines.length ? clockAt(lines, tools) : null, dots = typeof due === "number" && lines[due] === l && lines[drawn - 1] === l;
+  return reserve(l.ms === undefined && !done && (lines[lines.length - 1] === l || flowing || dots), flowing);
+}
 /** 도구 줄에서 보이는 일의 수를 셀 때 비워 둘 시간 자리. 끝난 줄은 적힌 시간("time"), 지금 도는 마지막 줄은 점 셋과 늘어나는 시간("dots").
  * 도는 중에 사람이 보낸 글이 뒤에 와서 흐르는 시간만 그 줄에 남은 동안(flow)은 그 시간이 지금 차지하는 폭만 비운다("flow"). 점 셋은 그 줄에 없으니 그 몫은 비우지 않는다. */
 export const reserve = (live: boolean, flow: boolean): Reserve => (!live ? "time" : flow ? "flow" : "dots");
@@ -70,6 +79,19 @@ export function fitCount(parts: number, width: (n: number) => number, space: num
 /** 한 가지 일(글 폭 width)이 시간 옆에 다 보여 펼칠 것이 없는지. 어림한 시간 폭 옆은 조금(10px) 넘쳐도 다 보이는 것으로 친다.
  * 흐르는 시간은 실제 폭이라 넘치면 글 끝이 잘린 것이고, 그러면 펼칠 수 있게 둔다. */
 export const whole1 = (width: number, room: number, how: Reserve, guess: number, now: number) => width <= spare(room, how, guess, now) + (how === "flow" ? 0 : 10);
+/** 시간 글(끝난 시간, 흐르는 시간, 점 셋 자리)이 줄에서 차지하는 폭: 글 폭과 앞 간격 8px. 빈 글은 0.
+ * 화면은 시간의 숫자 폭을 모두 같게(tabular-nums) 그려 숫자만 다른 글은 폭이 같다. 그래서 숫자를 0으로 바꾼 꼴마다 measure(화면처럼 그려 재기)로 한 번만 재고, 같은 자릿수에서는 매초 같은 폭을 준다. */
+export function clockWide(text: string, measured: Map<string, number>, measure: (text: string) => number): number {
+  if (!text) return 0;
+  const shape = text.replace(/[0-9]/g, "0");
+  let w = measured.get(shape);
+  if (w === undefined) { w = measure(text); measured.set(shape, w); }
+  return w + 8;
+}
+
+/** 흐르던 시간이 빠진 줄을 다시 맞출지. flowed는 그 줄을 맞출 때 흐르는 시간 몫으로 뺀 폭(data-flow, 없으면 NaN).
+ * 이미 없어진 줄(다시 그려졌거나 지워짐), 펼친 줄, 흐르는 시간 없이 이미 다시 맞춘 줄(뺀 폭이 없음)은 다시 맞추지 않는다. */
+export const reflow = (connected: boolean, open: boolean, flowed: number) => connected && !open && flowed > 0;
 
 /** take()가 같은 자리의 줄을 바꿔 넣은 뒤 맨 아래로 갈지. 따라가던 중(follow)은 줄이 길어지기 전에 잰 값을 받는다. 위로 올려 읽는 중이면 그대로 둔다. */
 export const stick = (follow: boolean, replaced: boolean) => follow && replaced;

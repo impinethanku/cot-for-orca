@@ -1,4 +1,4 @@
-import { clockAt, dwell, evict, fitCount, keep, pull, reserve, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
+import { clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, pull, reflow, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -92,12 +92,15 @@ const toLines = (items: Item[]): Line[] =>
 
 /** 한 줄에 들어가는 만큼 최근 것부터 보여 주고, 못 들어간 개수만 "외 N개"로 적는다. */
 const ink = document.createElement("canvas").getContext("2d")!;
-/** 흐르는 시간이 줄에서 차지하는 폭: 글 폭과 앞 간격 8px, 그리고 잰 폭과 그려진 폭이 어긋나는 1~2px의 몫 2px. */
-const flowWide = (text: string) => ink.measureText(text).width + 10;
+/** 시간 글은 화면에서 숫자 폭을 모두 같게(tabular-nums) 그리는데 캔버스에는 그 설정이 없다. 그래서 시간의 폭은 화면처럼 그려 잰다. */
+const ruler = document.createElement("time"), measured = new Map<string, number>();
+ruler.style.cssText = "position: absolute; visibility: hidden; white-space: nowrap; font-weight: 400; font-variant-numeric: tabular-nums";
+const timeWide = (text: string) => clockWide(text, measured, (s) => { ruler.textContent = s; document.body.append(ruler); const w = ruler.getBoundingClientRect().width; ruler.remove(); return w; });
 let room = 0;
 function measure() {
   const css = getComputedStyle(list);
   ink.font = `${12 * set.size / 100}px ${getComputedStyle(document.body).fontFamily}`;
+  ruler.style.fontSize = `${12 * set.size / 100}px`; measured.clear();
   room = list.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - 32;
 }
 /** 펼쳐 둔 한 일 줄. */
@@ -165,10 +168,9 @@ function fit(p: HTMLElement, l: Line) {
   }
   // 지금 하는 줄은 점 셋과 늘어나는 시간이 들어갈 자리를 미리 비운다. 도는 중에 사람이 보낸 글이 뒤에 와서 시간만 이 줄에 남는 동안은 그 시간이 지금 차지하는 폭만 비운다(reserve).
   // 그 시간이 도는 동안 길어지면 tick()이 이 줄을 다시 맞춘다(data-flow는 여기서 뺀 폭).
-  const at = chat?.since ? clockAt(lines, set.tools) : null, flowing = typeof at === "number" && lines[at] === l;
-  const live = l.ms === undefined && chat?.state !== "done" && (lines[lines.length - 1] === l || flowing), how = reserve(live, flowing), running = set.clock ? hm(0) : t.span(0, 59, 59);
-  const time = how === "time" ? timeText(l.at ?? 0, l.ms ?? 0) : how === "dots" ? `${running}.....` : "", wide = time ? ink.measureText(time).width + 8 : 0;
-  const flowText = how === "flow" ? timeText(chat!.since!, Date.now() - chat!.since!, true) : "", now = flowText ? flowWide(flowText) : 0;
+  const how = clockReserve(l, lines, drawn, set.tools, !!chat?.since, chat?.state === "done"), running = set.clock ? hm(0) : t.span(0, 59, 59);
+  const time = how === "time" ? timeText(l.at ?? 0, l.ms ?? 0) : how === "dots" ? `${running}.....` : "", wide = timeWide(time);
+  const flowText = how === "flow" ? timeText(chat!.since!, Date.now() - chat!.since!, true) : "", now = timeWide(flowText);
   if (how === "flow") p.dataset.flow = String(now); else delete p.dataset.flow;
   const n = fitCount(l.parts.length, (k) => ink.measureText(joinParts(l.parts.slice(-k), l.more + l.parts.length - k, t)).width, spare(room, how, wide, now));
   // 한 가지 일이 한 줄에 다 들어가면 펼칠 것이 없다(시간 옆에서 말줄임으로 잘리면 펼칠 수 있게 시간 자리는 뺀다).
@@ -291,15 +293,18 @@ const dots = document.createElement("span");
 dots.className = "dots"; dots.setAttribute("aria-hidden", "true"); dots.innerHTML = "<i></i><i></i><i></i><time></time>";
 /** 도는 중에 사람이 보낸 글이 와도 도구 묶음 줄에서 흐르는 시간. 그 줄의 시간이 확정되면 stamp()가 따로 적고 이것은 뺀다. 복사 단추가 안에 붙을 수 있어 글은 첫 글자 마디만 바꾼다. 기록을 못 읽는 동안에는 점 셋의 시간처럼 숨긴다(.stale .flow). */
 const flow = document.createElement("time"); flow.className = "flow"; flow.append("");
-/** 흐르는 시간을 뺀다. 복사 단추가 그 안에 있었으면 지우지 않고 같은 줄의 제자리로 옮긴다(마우스가 단추 위에 있어도 그대로 눌린다). */
+/** 흐르는 시간을 뺀다. 복사 단추가 그 안에 있었으면 지우지 않고 같은 줄의 제자리로 옮긴다(마우스가 단추 위에 있어도 그대로 눌린다).
+ * 그 시간 몫으로 비워 둔 폭은 줄을 다시 맞춰 돌려준다. 시간이 확정돼 이미 다시 맞춘 줄, 없어진 줄, 펼친 줄은 두지 않는다(reflow).
+ * 다시 맞추면 글이 새로 그려지므로 복사 단추는 그 뒤에 제자리로 옮긴다. */
 function unflow() {
   const row = flow.parentElement, had = flow.contains(copy);
   flow.remove();
+  if (row && reflow(row.isConnected, opened.has(row.dataset.key ?? ""), Number(row.dataset.flow))) { const l = lines.find((x) => x.key === row.dataset.key); if (l) fit(row, l); }
   if (row?.isConnected && had) { spot(row).append(copy); dock(row); }
 }
 /** 마지막 생각이 얼마나 이어지고 있는지. 금방 지나가는 생각에는 안 띄운다. */
 function tick() {
-  const at = chat?.since && drawn >= lines.length ? clockAt(lines, set.tools) : null;
+  const at = flowAt(lines, drawn, set.tools, !!chat?.since);
   const el = dots.querySelector<HTMLElement>("time")!, s = dots.isConnected && at === "dots" ? Date.now() - chat!.since! : 0, text = timeText(chat?.since ?? 0, s, true);
   const row = typeof at === "number" ? list.querySelector<HTMLElement>(`p.work[data-key="${CSS.escape(lines[at]!.key)}"]`) : null, ft = row ? timeText(chat!.since!, Date.now() - chat!.since!, true) : "";
   wait4();
@@ -312,7 +317,7 @@ function tick() {
       flow.firstChild!.textContent = ft; when(flow, chat!.since!, 0);
       // 시간이 길어지거나 짧아져 폭이 바뀌면 보이는 일의 수와 펼치기 단추를 다시 맞춘다.
       const l = lines[at as number]!;
-      if (!opened.has(l.key) && row.dataset.flow !== String(flowWide(ft))) fit(row, l);
+      if (!opened.has(l.key) && row.dataset.flow !== String(timeWide(ft))) fit(row, l);
     }
   }
   if (el.textContent !== text) { el.textContent = text; if (text) when(el, chat!.since!, 0); }
@@ -340,13 +345,14 @@ function status(text: string, about = "") {
 
 function redraw() {
   clearTimeout(timer); timer = undefined;
+  // 그리기 전에 다 그린 것으로 둔다: fit()이 점 셋이 붙을 마지막 줄을 drawn으로 안다.
+  drawn = lines.length;
   const all = lines.flatMap((l) => { const f = folds.get(l.key); return f?.last === l.key && (f.count || f.long) ? [element(l, false), unfolder(f)] : [element(l, false)]; });
   // 끝의 줄은 자주 바뀌므로 그대로 두고, 그 앞은 CHUNK개씩 묶는다.
   const packs: HTMLElement[] = [];
   if (all.length > 600) while (all.length > 200) { const d = document.createElement("div"); d.className = "chunk"; d.append(...all.splice(0, CHUNK)); fitted.set(d, room); packs.push(d);
     d.addEventListener("contentvisibilityautostatechange", (e) => { if ((e as ContentVisibilityAutoStateChangeEvent).skipped) { shownChunks.delete(d); return; } shownChunks.add(d); if (fitted.get(d) !== room) refitIn(d); }); }
   list.replaceChildren(...packs, ...all);
-  drawn = lines.length;
   if (!lines.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = chat?.floor ? t.cleared : chat || why === "empty" ? t.noThoughts : why === "none" ? t.noChat : t[why]; list.replaceChildren(p); }
   else if (chat?.capped && !follow) { const p = document.createElement("p"); p.className = "empty"; p.textContent = t.capped; list.prepend(p); }
   mark();
@@ -395,8 +401,8 @@ function play() {
     const kept = keep(wait, chars, perLine), count = wait.length - kept.size;
     const f: Fold = { shown: new Set([...kept].map((i) => wait[i]!.key)), last: wait[wait.length - 1]!.key, count };
     wait.forEach((l) => { if (l.kind === "thought" || l.key === f.last) folds.set(l.key, f); });
-    burst(wait); const added = wait.map((l) => element(l, false));
-    list.append(...added); drawn = lines.length;
+    burst(wait); drawn = lines.length; const added = wait.map((l) => element(l, false));
+    list.append(...added);
     // 잘린 줄이 없고 빠진 문장도 없으면 펼칠 것이 없다.
     f.long = [...list.querySelectorAll<HTMLElement>(".clip")].some((e) => f.shown.has(e.dataset.key!) && e.scrollHeight > e.clientHeight + 2);
     if (count || f.long) { const b = unfolder(f); list.append(b); added.push(b); }
