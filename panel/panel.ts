@@ -1,4 +1,4 @@
-import { clockAt, dwell, evict, keep, pull, reserve, sentences, settle, share, sink, stick } from "../src/lines.ts";
+import { clockAt, dwell, evict, fitCount, keep, pull, reserve, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -161,14 +161,16 @@ function fit(p: HTMLElement, l: Line) {
     if (l.more) { const b = document.createElement("b"); b.textContent = t.more(l.more); span.prepend(b); }
     return;
   }
-  let n = 1; 
-  // 지금 하는 줄은 점 셋과 늘어나는 시간이 들어갈 자리를 미리 비운다. 도는 중에 사람이 보낸 글이 뒤에 와서 시간만 이 줄에 남는 동안은 일의 수를 셀 때 비우지 않는다(reserve).
+  // 지금 하는 줄은 점 셋과 늘어나는 시간이 들어갈 자리를 미리 비운다. 도는 중에 사람이 보낸 글이 뒤에 와서 시간만 이 줄에 남는 동안은 그 시간이 지금 차지하는 폭만 비운다(reserve).
+  // 그 시간이 도는 동안 길어지면 tick()이 이 줄을 다시 맞춘다(data-flow는 여기서 뺀 폭).
   const at = chat?.since ? clockAt(lines, set.tools) : null, flowing = typeof at === "number" && lines[at] === l;
   const live = l.ms === undefined && chat?.state !== "done" && (lines[lines.length - 1] === l || flowing), how = reserve(live, flowing), running = set.clock ? hm(0) : t.span(0, 59, 59);
-  const time = how === "time" ? timeText(l.at ?? 0, l.ms ?? 0) : how === "dots" ? `${running}.....` : running, wide = time ? ink.measureText(time).width + 8 : 0, space = room - (how === "none" ? 0 : wide);
-  while (n < l.parts.length && ink.measureText(joinParts(l.parts.slice(-n - 1), l.more + l.parts.length - n - 1, t)).width <= space) n++;
+  const time = how === "time" ? timeText(l.at ?? 0, l.ms ?? 0) : how === "dots" ? `${running}.....` : "", wide = time ? ink.measureText(time).width + 8 : 0;
+  const flowText = how === "flow" ? timeText(chat!.since!, Date.now() - chat!.since!, true) : "", now = flowText ? ink.measureText(flowText).width + 8 : 0;
+  if (how === "flow") p.dataset.flow = String(now); else delete p.dataset.flow;
+  const n = fitCount(l.parts.length, (k) => ink.measureText(joinParts(l.parts.slice(-k), l.more + l.parts.length - k, t)).width, spare(room, how, wide, now));
   // 한 가지 일이 한 줄에 다 들어가면 펼칠 것이 없다(시간 옆에서 말줄임으로 잘리면 펼칠 수 있게 시간 자리는 뺀다).
-  only(l.parts.length === 1 && !l.more && !l.parts[0]!.cut && ink.measureText(joinParts(l.parts, 0, t)).width <= room - wide + 10);
+  only(l.parts.length === 1 && !l.more && !l.parts[0]!.cut && whole1(ink.measureText(joinParts(l.parts, 0, t)).width, room, how, wide, now));
   const shown = l.parts.slice(-n), rest = l.more + l.parts.length - n, span = p.querySelector("span")!;
   span.replaceChildren(); span.title = l.text;
   shown.forEach((part, i) => {
@@ -296,7 +298,12 @@ function tick() {
   if (!row || !ft) unflow();
   else {
     if (flow.parentElement !== row) { unflow(); const before = row.querySelector(":scope > .copy, :scope > small, :scope > .dots"); if (before) before.before(flow); else row.append(flow); }
-    if (flow.firstChild!.textContent !== ft) { flow.firstChild!.textContent = ft; when(flow, chat!.since!, 0); }
+    if (flow.firstChild!.textContent !== ft) {
+      flow.firstChild!.textContent = ft; when(flow, chat!.since!, 0);
+      // 시간이 길어지거나 짧아져 폭이 바뀌면 보이는 일의 수와 펼치기 단추를 다시 맞춘다.
+      const l = lines[at as number]!;
+      if (!opened.has(l.key) && row.dataset.flow !== String(ink.measureText(ft).width + 8)) fit(row, l);
+    }
   }
   if (el.textContent !== text) { el.textContent = text; if (text) when(el, chat!.since!, 0); }
   if (follow && list.scrollHeight !== tall) toBottom(false);

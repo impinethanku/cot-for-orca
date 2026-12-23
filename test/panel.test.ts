@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evict, pull, reserve, settle, share, sink, stick } from "../src/lines.ts";
+import { evict, fitCount, pull, reserve, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
 import type { Texts } from "../src/thoughts.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
@@ -67,13 +67,40 @@ test("크기 한도에 걸려 끊겨도 끝까지 받은 원문은 남기고 반
   assert.equal(await pull(ask, (k, v) => { kept.set(k, v); }, () => false, async () => true, 100), true);
   assert.deepEqual([...kept], [["k1", "aaaa"], ["k2", "bb"], ["k3", "c"]]);
 });
-test("흐르는 시간만 남은 도구 줄은 일의 수를 셀 때 시간 자리를 비우지 않음", () => {
-  // 도는 중에 사람이 보낸 글이 뒤에 와서 시간이 도구 줄에 남는 동안: 점 셋은 그 줄에 없고, 시간이 없던 때보다 일이 덜 보이면 안 된다.
-  assert.equal(reserve(true, true), "none");
+test("흐르는 시간만 남은 도구 줄은 일의 수를 셀 때 그 시간 자리만 비움", () => {
+  // 도는 중에 사람이 보낸 글이 뒤에 와서 시간이 도구 줄에 남는 동안: 점 셋은 그 줄에 없으니 그 몫은 비우지 않고, 흐르는 시간이 지금 차지하는 폭만 비운다.
+  assert.equal(reserve(true, true), "flow");
   // 사람 글이 없는 지금 도는 줄(점 셋이 그 줄에 있음)과 끝난 줄은 지금과 같다.
   assert.equal(reserve(true, false), "dots");
   assert.equal(reserve(false, false), "time");
   assert.equal(reserve(false, true), "time");
+});
+test("흐르는 시간 옆에서는 가장 최근 일이 잘리지 않게 오래된 일부터 넘김", () => {
+  // 폭 228px 자리에 짧은 명령 넷이 꽉 차고(넷을 이으면 220px), 흐르는 시간 "12m 30s"가 60px을 차지한다. 어림한 시간 폭(guess)은 이 줄에 쓰지 않는다.
+  const widths = [0, 50, 110, 165, 220], width = (n: number) => widths[n]!;
+  const space = spare(228, reserve(true, true), 90, 60);
+  assert.equal(space, 168);
+  assert.equal(fitCount(4, width, space), 3); // 가장 오래된 하나가 "외 1개"로 가고, 보이는 셋은 시간 옆에 다 들어간다.
+  assert.ok(width(fitCount(4, width, space)) <= space);
+  // 시간이 짧으면 넷이 다 보이고, 길어지면(59초에서 10분 넘게) 그 폭만큼 덜 보인다.
+  assert.equal(fitCount(4, width, spare(228, "flow", 90, 8)), 4);
+  assert.equal(fitCount(4, width, spare(228, "flow", 90, 70)), 2);
+  // 하나도 안 들어가도 가장 최근 일 하나는 남는다(말줄임).
+  assert.equal(fitCount(4, width, 10), 1);
+  // 끝난 줄과 점 셋 줄은 지금처럼 어림한 폭을 뺀다.
+  assert.equal(spare(228, "time", 90, 60), 138);
+  assert.equal(spare(228, "dots", 90, 60), 138);
+});
+test("흐르는 시간 옆에서 한 가지 일의 글이 잘리면 펼칠 수 있게 둠", () => {
+  // 12시간 시각 모드: 어림한 "오전 9:00"(60px)보다 실제 "오후 12:40"(72px)이 넓어 글 끝이 잘린다.
+  assert.equal(whole1(150, 220, "flow", 60, 72), false);
+  assert.equal(whole1(148, 220, "flow", 60, 72), true); // 다 보이면 지금처럼 꺼 둔다.
+  // 시간이 도는 동안 길어져 잘리게 된 때도 같다.
+  assert.equal(whole1(150, 220, "flow", 60, 64), true);
+  assert.equal(whole1(150, 220, "flow", 60, 80), false);
+  // 어림한 폭 옆은 지금처럼 10px까지 봐준다.
+  assert.equal(whole1(165, 220, "time", 60, 0), true);
+  assert.equal(whole1(171, 220, "dots", 60, 0), false);
 });
 test("받는 중에 채팅을 옮겨 null이 오면 받던 글을 버리고, 채팅이 그대로면 다 받은 글은 남김", async () => {
   const ask = async (from?: Texts["next"]): Promise<Texts | null> => (from ? null : { texts: { k1: "ONE", k2: "tw" }, next: { item: "k2", at: 2, of: 3 } });
