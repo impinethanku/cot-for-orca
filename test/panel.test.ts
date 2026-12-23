@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anew, clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, reflow, reserve, sameChat, settle, share, sink, spare, stick, whole1, within } from "../src/lines.ts";
+import { anew, clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, refill, reflow, reserve, sameChat, settle, share, sink, spare, stick, whole1, within } from "../src/lines.ts";
 import type { Texts } from "../src/thoughts.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
@@ -147,6 +147,19 @@ test("기다린 시간은 글이 같아도 시작과 끝 시각을 새로 적음
   assert.deepEqual(anew("5분 대기", { from: "1000", to: "0" }, "6분 대기", 1000, 0), { text: true, at: false });
   // 새로 만든 빈 줄은 둘 다 적는다.
   assert.deepEqual(anew("", {}, "5분 대기", 1000, 301_000), { text: true, at: true });
+});
+test("흐르는 시간이 옮겨 간 줄은 글이 같아도 다시 맞춤", () => {
+  // 시각 보기에서 같은 분에 시작한 두 도구 묶음: 글은 같지만 새 줄은 점 셋 자리를 비운 채(data-flow 없음)라 일이 덜 보인다.
+  assert.equal(refill(false, true, false, undefined, 62.38), true);
+  // 옮겨 간 줄이 이미 그 폭으로 맞춰져 있으면 그대로 둔다.
+  assert.equal(refill(false, true, false, "62.38", 62.38), false);
+  // 같은 줄에서 시간만 흐르면 폭이 달라질 때만 맞춘다(매초 맞추지 않는다).
+  assert.equal(refill(false, false, true, "62.38", 62.38), false);
+  assert.equal(refill(false, false, true, "62.38", 70.5), true);
+  // 옮기지도 바뀌지도 않았으면 맞추지 않는다.
+  assert.equal(refill(false, false, false, undefined, 62.38), false);
+  // 펼친 줄은 건드리지 않는다.
+  assert.equal(refill(true, true, true, undefined, 62.38), false);
 });
 test("시간 글의 폭은 화면처럼 숫자 폭을 같게 재고, 숫자만 바뀐 글은 다시 재지 않음", () => {
   // 화면(tabular-nums)에 그려 잰 폭. Mac에서 캔버스는 "11분 11초"를 46.40px, "18분 38초"를 52.55px로 재지만 화면은 둘 다 54.38px이다.

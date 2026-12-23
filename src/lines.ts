@@ -92,6 +92,10 @@ export function clockWide(text: string, measured: Map<string, number>, measure: 
  * 이미 없어진 줄(다시 그려졌거나 지워짐), 펼친 줄, 흐르는 시간 없이 이미 다시 맞춘 줄(뺀 폭이 없음)은 다시 맞추지 않는다. */
 export const reflow = (connected: boolean, open: boolean, flowed: number) => connected && !open && flowed > 0;
 
+/** 흐르는 시간이 있는 줄을 다시 맞출지. 시간이 이 줄로 옮겨 왔거나(came) 글이 바뀌었고(changed), 줄을 맞출 때 뺀 폭(flowed, data-flow)이 그 시간의 폭(wide)과 다를 때만이다.
+ * 옮겨 온 줄은 글이 같아도 점 셋 자리를 비운 채일 수 있다. 같은 자릿수면 폭이 같아 매초 맞추지 않고, 펼친 줄은 건드리지 않는다. */
+export const refill = (open: boolean, came: boolean, changed: boolean, flowed: string | undefined, wide: number) => !open && (came || changed) && flowed !== String(wide);
+
 /** 흐르는 시간 칸(글 shown, 시작 시각 data-from)을 다시 적을지. 글이 같아도 시작 시각이 다르면 다시 적는다(같은 분에 시작한 다른 묶음). 빈 칸의 시작 시각은 보지 않는다. */
 export const outdated = (shown: string | null, from: string | undefined, text: string, since: number) => shown !== text || (!!text && from !== String(since));
 /** 시간 칸에 적힌 시작과 끝 시각(data-from, data-to)이 새 시각과 다른지. */

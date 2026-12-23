@@ -1,4 +1,4 @@
-import { anew, clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, outdated, pull, reflow, sameChat, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
+import { anew, clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, outdated, pull, refill, reflow, sameChat, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -324,14 +324,13 @@ function tick() {
   const tall = list.scrollHeight;
   if (!row || !ft) unflow();
   else {
-    if (flow.parentElement !== row) { unflow(); const before = row.querySelector(":scope > .copy, :scope > small, :scope > .dots"); if (before) before.before(flow); else row.append(flow); }
+    const came = flow.parentElement !== row, changed = flow.firstChild!.textContent !== ft;
+    if (came) { unflow(); const before = row.querySelector(":scope > .copy, :scope > small, :scope > .dots"); if (before) before.before(flow); else row.append(flow); }
     if (oldFlow()) when(flow, since, 0);
-    if (flow.firstChild!.textContent !== ft) {
-      flow.firstChild!.textContent = ft;
-      // 시간이 길어지거나 짧아져 폭이 바뀌면 보이는 일의 수와 펼치기 단추를 다시 맞춘다.
-      const l = lines[at as number]!;
-      if (!opened.has(l.key) && row.dataset.flow !== String(timeWide(ft))) fit(row, l);
-    }
+    if (changed) flow.firstChild!.textContent = ft;
+    // 시간이 이 줄로 옮겨 왔거나, 길어지거나 짧아져 폭이 바뀌면 보이는 일의 수와 펼치기 단추를 다시 맞춘다.
+    const l = lines[at as number]!;
+    if (refill(opened.has(l.key), came, changed, row.dataset.flow, timeWide(ft))) fit(row, l);
   }
   if (old) { if (el.textContent !== text) el.textContent = text; if (text) when(el, since, 0); }
   if (follow && list.scrollHeight !== tall) toBottom(false);
