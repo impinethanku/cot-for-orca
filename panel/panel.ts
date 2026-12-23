@@ -1,4 +1,4 @@
-import { anew, clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, outdated, pull, refill, reflow, sameChat, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
+import { anew, clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, outdated, pull, refill, reflow, retip, sameChat, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -53,8 +53,12 @@ function waited(p: HTMLElement, from: number, to: number) {
   if (redo.text) p.ariaLabel = s.textContent = text;
   if (redo.at) when(s, from, end);
 }
-/** 시간에 마우스를 올리면 띄울 시작과 끝 시각. 아직 안 끝났으면 to는 0. */
-function when(e: HTMLElement, from: number, to: number) { e.dataset.from = String(from); e.dataset.to = String(to); }
+/** 시간에 마우스를 올리면 띄울 시작과 끝 시각. 아직 안 끝났으면 to는 0. 그 시간에 말풍선이 떠 있으면 새 시각으로 다시 띄우고, 칸이 안 보이게 됐으면 닫는다. */
+function when(e: HTMLElement, from: number, to: number) {
+  const again = retip(e === over, e.dataset, from, to);
+  e.dataset.from = String(from); e.dataset.to = String(to);
+  if (again) { if (e.getClientRects().length) tip(e); else hidePeek(); }
+}
 /** "5:25 PM"이나 "오후 5:25". 24시간이면 "17:25". */
 const bare = (ms: number) => { const d = new Date(ms), h = d.getHours(); return `${set.h24 ? String(h).padStart(2, "0") : h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`; }, pm = (ms: number) => new Date(ms).getHours() >= 12;
 function hm(ms: number) { return set.h24 ? bare(ms) : t.ap(bare(ms), pm(ms)); }
@@ -326,11 +330,11 @@ function tick() {
   else {
     const came = flow.parentElement !== row, changed = flow.firstChild!.textContent !== ft;
     if (came) { unflow(); const before = row.querySelector(":scope > .copy, :scope > small, :scope > .dots"); if (before) before.before(flow); else row.append(flow); }
-    if (oldFlow()) when(flow, since, 0);
     if (changed) flow.firstChild!.textContent = ft;
     // 시간이 이 줄로 옮겨 왔거나, 길어지거나 짧아져 폭이 바뀌면 보이는 일의 수와 펼치기 단추를 다시 맞춘다.
     const l = lines[at as number]!;
     if (refill(opened.has(l.key), came, changed, row.dataset.flow, timeWide(ft))) fit(row, l);
+    if (oldFlow()) when(flow, since, 0); // 떠 있는 말풍선이 새 자리에 뜨게 글과 줄을 맞춘 뒤에 적는다.
   }
   if (old) { if (el.textContent !== text) el.textContent = text; if (text) when(el, since, 0); }
   if (follow && list.scrollHeight !== tall) toBottom(false);
@@ -825,11 +829,13 @@ async function shot(path: string, at: Element): Promise<HTMLCanvasElement | null
   shots.set(path, { stamp: stamp!, canvas: c }); if (shots.size > 30) shots.delete(shots.keys().next().value!);
   return c;
 }
+/** 시간 위에 말풍선을 띄운다. */
+function tip(a: HTMLElement) { const p = document.createElement("p"); p.textContent = clock(a); place(a, p); }
 function peekAt(e: Event) {
   const a = (e.target as Element).closest?.<HTMLElement>(".file, [data-from]") ?? null, path = fileOf(a);
   if (a === over) return;
   hidePeek();
-  if (a?.dataset.from) { over = a; const p = document.createElement("p"); p.textContent = clock(a); place(a, p); return; }
+  if (a?.dataset.from) { over = a; tip(a); return; }
   if (!a || !path) return;
   over = a;
   if (!/\.(png|jpe?g|webp|gif|bmp)$/i.test(path)) {

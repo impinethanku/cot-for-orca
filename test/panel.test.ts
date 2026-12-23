@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anew, clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, refill, reflow, reserve, sameChat, settle, share, sink, spare, stick, whole1, within } from "../src/lines.ts";
+import { anew, clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, refill, reflow, reserve, retip, sameChat, settle, share, sink, spare, stick, whole1, within } from "../src/lines.ts";
 import type { Texts } from "../src/thoughts.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
@@ -160,6 +160,14 @@ test("흐르는 시간이 옮겨 간 줄은 글이 같아도 다시 맞춤", () 
   assert.equal(refill(false, false, false, undefined, 62.38), false);
   // 펼친 줄은 건드리지 않는다.
   assert.equal(refill(true, true, true, undefined, 62.38), false);
+});
+test("마우스를 올려 둔 시간의 시각이 바뀔 때만 말풍선을 다시 띄움", () => {
+  assert.equal(retip(true, { from: "1000", to: "0" }, 31_000, 0), true);
+  assert.equal(retip(true, { from: "1000", to: "0" }, 1000, 61_000), true);
+  // 시각이 그대로면 매초 다시 띄우지 않는다.
+  assert.equal(retip(true, { from: "1000", to: "0" }, 1000, 0), false);
+  // 마우스가 다른 곳에 있으면 띄우지 않는다.
+  assert.equal(retip(false, { from: "1000", to: "0" }, 31_000, 0), false);
 });
 test("시간 글의 폭은 화면처럼 숫자 폭을 같게 재고, 숫자만 바뀐 글은 다시 재지 않음", () => {
   // 화면(tabular-nums)에 그려 잰 폭. Mac에서 캔버스는 "11분 11초"를 46.40px, "18분 38초"를 52.55px로 재지만 화면은 둘 다 54.38px이다.
