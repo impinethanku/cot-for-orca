@@ -102,8 +102,8 @@ export const outdated = (shown: string | null, from: string | undefined, text: s
 export const moved = (was: { from?: string; to?: string }, from: number, to: number) => was.from !== String(from) || was.to !== String(to);
 /** 떠 있는 말풍선의 시각을 다시 적을지. 마우스가 그 시간 위에 있고(over) 시각이 바뀐 때만이라 매초 하는 일은 늘지 않는다. */
 export const retip = (over: boolean, was: { from?: string; to?: string }, from: number, to: number) => over && moved(was, from, to);
-/** 말풍선이 뜬 시간(over)이 다른 줄로 옮겨 가거나 빠지는지(to가 없음). 마우스는 옛 줄에 남으므로 말풍선을 닫는다. 같은 줄이 다시 그려진 것은 아니다. */
-export const strayed = (over: boolean, from: string | undefined, to: string | undefined) => over && from !== to;
+/** 말풍선이 뜬 시간(over)이 다른 줄로 옮겨 가거나 빠지는지(to가 없음). 마우스는 옛 줄에 남으므로 말풍선을 닫는다. 같은 줄이 다시 그려진 것은 아니다. 앞뒤 모두 줄을 모르면 같은 자리로 보지 않는다. */
+export const strayed = (over: boolean, from: string | undefined, to: string | undefined) => over && (from === undefined || from !== to);
 /** 떠 있는 시간 말풍선을 매초 어떻게 할지. 그 시간이 화면에 없거나(seen) 비었으면(time) 닫고, 하는 중이라 걸린 시간이 늘었으면 글만 다시 적는다. */
 export const ageing = (seen: boolean, time: string | null, shown: string | null, text: string): "close" | "write" | "" => (!seen || !time ? "close" : shown !== text ? "write" : "");
 /** 기다린 시간 줄에서 다시 적을 것. 글이 같으면 글은 두지만, 시작과 끝 시각은 글과 따로 본다(다른 채팅의 줄이거나 하루가 넘어 글에 분이 없으면 글이 같아도 시각이 다르다). */

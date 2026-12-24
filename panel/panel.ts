@@ -295,8 +295,9 @@ function mark() {
     dots.title = about;
     if (dots.parentElement !== home || (home === list && !chat?.idle && list.lastElementChild !== dots)) {
       // 점 셋 위에 복사 단추가 있었으면 unflow()처럼 지우지 않고 원래 줄의 제자리로 옮긴다.
-      const row = dots.parentElement, had = dots.contains(copy);
-      if (strayed(!!over && over === dots.querySelector("time"), row?.dataset.key, home.dataset.key)) hidePeek();
+      const row = dots.parentElement, had = dots.contains(copy), key = (home === list ? end : home)?.dataset.key;
+      if (strayed(!!over && over === dots.querySelector("time"), dotsAt, key)) hidePeek();
+      dotsAt = key;
       home.append(dots);
       if (had && row?.isConnected && row !== list) { spot(row).append(copy); dock(row); } else if (had) copy.remove();
     }
@@ -307,6 +308,8 @@ function mark() {
 
 const dots = document.createElement("span");
 dots.className = "dots"; dots.setAttribute("aria-hidden", "true"); dots.innerHTML = "<i></i><i></i><i></i><time></time>";
+/** 점 셋이 붙은 줄의 키. 목록 바로 아래에 있으면 그 위 마지막 줄의 것이라, 새 글 밑으로 밀리면 바뀌고 목록을 다시 그려도 제자리면 그대로다. */
+let dotsAt: string | undefined;
 /** 도는 중에 사람이 보낸 글이 와도 도구 묶음 줄에서 흐르는 시간. 그 줄의 시간이 확정되면 stamp()가 따로 적고 이것은 뺀다. 복사 단추가 안에 붙을 수 있어 글은 첫 글자 마디만 바꾼다. 기록을 못 읽는 동안에는 점 셋의 시간처럼 숨긴다(.stale .flow). */
 const flow = document.createElement("time"); flow.className = "flow"; flow.append("");
 /** 흐르는 시간을 뺀다. 복사 단추가 그 안에 있었으면 지우지 않고 같은 줄의 제자리로 옮긴다(마우스가 단추 위에 있어도 그대로 눌린다).

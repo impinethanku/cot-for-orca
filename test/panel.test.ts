@@ -174,6 +174,9 @@ test("말풍선이 뜬 시간이 다른 줄로 옮겨 가거나 빠지면 말풍
   assert.equal(strayed(true, "w1", "w2"), true);
   assert.equal(strayed(true, "w1", undefined), true);
   assert.equal(strayed(true, undefined, "w1"), true);
+  // 앞뒤 모두 어느 줄인지 모르면 같은 자리로 보지 않는다.
+  assert.equal(strayed(true, undefined, undefined), true);
+  assert.equal(strayed(false, undefined, undefined), false);
   // 같은 줄이 다시 그려진 것이면 마우스도 그 자리에 있다.
   assert.equal(strayed(true, "w1", "w1"), false);
   assert.equal(strayed(false, "w1", "w2"), false);
