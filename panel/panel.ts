@@ -118,6 +118,8 @@ function measure() {
 const opened = new Set<string>(), whole = new Map<string, string>();
 /** 받는 중인 원문(그 채팅의 gen에서만 같이 기다린다)과, 지금 load가 받거나 쓰는 중인 키의 수. */
 let coming = new Map<string, Promise<boolean>>(), comingAt = gen;
+/** 워커에 보내고 아직 답이 없는 요청. pull()이 기다리다 포기해도 워커는 계속 읽으므로, 같은 채팅에서 똑같이 다시 물으면 새로 보내지 않고 그 답을 같이 기다린다. */
+const asking = new Map<string, Promise<Texts | null>>();
 const inUse = new Map<string, number>();
 /** 펼쳐 둔 줄의 원문 키. 지우지 않고 남긴다(poll의 미리 받기와 줄마다의 load가 서로 지우고 다시 받기를 되풀이하지 않게). */
 const openKeys = () => new Set(lines.flatMap((l) => (!opened.has(l.key) ? [] : l.kind === "ask" ? [l.key] : l.parts.flatMap((x) => x.cut ?? []))));
@@ -139,7 +141,8 @@ async function load(keys: string[]): Promise<boolean> {
   } finally { for (const k of keys) { const n = inUse.get(k)! - 1; if (n) inUse.set(k, n); else inUse.delete(k); } }
 }
 async function receive(need: string[]): Promise<boolean> {
-  const at = gen, ask = { ...of(), items: need }, full = (more: object) => orca.plugin.request("full", { ...ask, ...more }) as Promise<Texts | null>;
+  const at = gen, ask = { ...of(), items: need };
+  const full = (more: object) => { const input = { ...ask, ...more }; return share(asking, [`${at} ${JSON.stringify(input)}`], () => orca.plugin.request("full", input) as Promise<Texts | null>)[0]!; };
   // HUGE 글자를 넘겨 끊겨도 끝까지 받은 키는 남긴다(다음에 처음부터 다시 받지 않게).
   // 빈 목록을 물으면 워커는 그 채팅이 지금 채팅일 때만 null이 아닌 답을 준다. 옮겨서 거절된 null이면 받던 글은 쓰지 않는다.
   const same = async () => !!(await full({ items: [] }).catch(() => null));
