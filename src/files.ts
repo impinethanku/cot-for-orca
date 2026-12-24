@@ -9,8 +9,19 @@ const IMAGE = /\.(png|jpe?g|webp|gif|bmp)$/i;
 /** 글 미리보기는 문서와 소스 코드만. 설정 파일(json, yaml, env, ini 등)은 비밀 값이 들어 있을 수 있어 뺀다. */
 const TEXT = /\.(md|mdx|markdown|txt|rst|adoc|[cm]?[jt]sx?|vue|svelte|astro|css|scss|less|html?|py|rb|rs|go|java|kt|kts|swift|dart|c|h|cc|cpp|hpp|cs|php|lua|sql|r|jl|ex|exs|hs|ml|scala|sh|ps1|bat)$/i;
 const SECRET_NAME = /token|secret|credential|password|passwd|[\\/]\.(ssh|aws|gnupg|kube|docker)[\\/]/i;
-// 이름은 MY_API_KEY, clientSecret처럼 앞에 다른 말이 붙어도, 타입이 여러 줄에 걸쳐도 잡는다.
-const SECRET_TEXT = /-----BEGIN [A-Z ]*PRIVATE KEY|(api[_-]?key|(access|private|secret)[_-]?key|secret|token|passw(or)?d|authorization|bearer)["'?]?\s*(:(?:[^=;{}]|=>|\{[^{}]{0,200}\}){1,160}=(?!>)|[:=])\s*["'`]?[^\s"'`]{8,}|\b(sk|ghp|gho|xox[bp]|AKIA)[-_A-Za-z0-9]{16,}/i;
+// 이름은 MY_API_KEY, clientSecret처럼 앞에 다른 말이 붙어도, 타입이 여러 줄에 걸쳐도 잡는다. "Authorization: Bearer <토큰>"과 headers["Authorization"] = "Bearer <토큰>"은 Bearer(Basic, Token도) 뒤의 토큰을 본다($TOKEN, ${token} 같은 변수는 뺀다).
+// set("Authorization", "Bearer <토큰>")처럼 인자로 넘기거나 'Authorization' => 'Bearer <토큰>'으로 적은 것도 본다. 글 속의 "Authorization, Bearer ..."와 헷갈리지 않게 양쪽 다 따옴표(백틱 포함) 안일 때만.
+// 이름 없이 따옴표 안에 "Bearer <토큰>"만 있으면 토큰에 숫자가 있을 때만 본다("Bearer YOUR_ACCESS_TOKEN" 같은 자리 표시와 가르려고). config["apiKey"] = "<값>"처럼 대괄호로 대입한 것은 값이 따옴표 안일 때만 보고, <...>, ${...}, {{...}} 같은 자리 표시는 뺀다.
+const SECRET_TEXT = /-----BEGIN [A-Z ]*PRIVATE KEY|authorization["'`]?\]?\s*[:=]\s*["'`]?(?:bearer|basic|token)\s+[-A-Za-z0-9._~+/]{16,}|authorization["'`]\s*(?:,|=>)\s*["'`](?:bearer|basic|token)\s+[-A-Za-z0-9._~+/]{16,}|["'`]bearer\s+(?=[-A-Za-z0-9._~+/]*\d)[-A-Za-z0-9._~+/]{16,}=*["'`]|(?:api[_-]?key|(?:access|private|secret)[_-]?key|secret|token|passw(?:or)?d)["'`]\]\s*=\s*["'`][^\s"'`<>{}$]{8,}["'`]|(api[_-]?key|(access|private|secret)[_-]?key|secret|token|passw(or)?d|authorization|bearer)["'?]?\s*(:(?:[^=;{}]|=>|\{[^{}]{0,200}\}){1,160}=(?!>)|[:=])\s*["'`]?[^\s"'`]{8,}|\b(sk|ghp|gho|xox[bp]|AKIA)[-_A-Za-z0-9]{16,}/i;
+// Authorization 뒤의 16자보다 짧은 값(위 SECRET_TEXT는 16자부터 본다). 8자부터, 숫자나 끝의 =이 있거나 소문자 뒤에 대문자가 오면 값으로 본다("Bearer token", "Basic authentication" 같은 글과 가르려고).
+// 대소문자를 가려야 해서 값은 따로 본다(SECRET_TEXT는 대소문자를 가리지 않는다).
+const SHORT_AUTH = /authorization["'`]?\]?\s*[:=]\s*["'`]?(?:bearer|basic|token)\s+([-A-Za-z0-9._~+/]{8,}=*)|authorization["'`]\s*(?:,|=>)\s*["'`](?:bearer|basic|token)\s+([-A-Za-z0-9._~+/]{8,}=*)/gi;
+const SHORT_VALUE = /\d|[a-z][A-Z]|=$/;
+// 다만 예시에 쓰는 낱말을 이어 쓴 자리 표시(accessToken, yourApiKey, YourToken, clientSecret)는 띄운다. 숫자도 =도 없이 글자만이고, 대문자로 나눈 조각이 모두 아래 낱말일 때만.
+// 모양으로는 가르지 않는다(OpenSesame, SummerTime, AdminPass 같은 짧은 비밀값도 낙타 표기다). 애매하면 가리는 쪽이라 낱말은 꼭 필요한 것만 둔다.
+const WORDS = new Set("your my the access api auth bearer client id jwt key refresh secret session token user value here".split(" "));
+const words = (v: string) => /^[A-Za-z]+$/.test(v) && v.split(/(?=[A-Z])/).every((w) => WORDS.has(w.toLowerCase()));
+const secret = (all: string) => SECRET_TEXT.test(all) || [...all.matchAll(SHORT_AUTH)].some((m) => { const v = m[1] ?? m[2] ?? ""; return SHORT_VALUE.test(v) && !words(v); });
 // 여는 것만으로 실행되지 않는 종류만 기본 앱으로 연다. 스크립트 같은 나머지는 폴더에서 보여 준다.
 const SAFE = new Set(".png .jpg .jpeg .webp .gif .bmp .avif .pdf .md .txt .log .json .jsonl .csv .tsv .yaml .yml .docx .xlsx .pptx .mp4 .mov .webm .mp3 .wav .glb .blend".split(" "));
 const CHUNK = 540_000, MAX = 16 * 1024 * 1024, PIXELS = 40_000_000;
@@ -21,17 +32,18 @@ export function local(path: unknown): string | null {
   const p = normalize(String(path ?? "").replace(/^\/([a-z])\//i, "$1:/"));
   return /^[a-z]:\\/i.test(p) && !/["<>|?*\u0000-\u001f]/.test(p) && !/:/.test(p.slice(2)) && !/\\CrossDevice\\/i.test(p) ? p : null;
 }
-/** 링크, 정션, 네트워크 드라이브를 따라간 실제 위치. 그곳이 이 컴퓨터가 아니면 null. */
-async function real(path: unknown): Promise<string | null> {
+/** 링크, 정션, 네트워크 드라이브를 따라간 실제 위치. 그곳이 이 컴퓨터가 아니면 null. strict면 못 따라간 오류를 null로 삼키지 않고 던진다(잠깐 못 읽은 것과 없는 것을 가르려고). */
+export async function real(path: unknown, strict = false): Promise<string | null> {
   const p = local(path);
-  return p ? local(await realpath(p).catch(() => "")) : null;
+  return p ? local(await realpath(p).catch((e) => { if (strict) throw e; return ""; })) : null;
 }
-/** 연 뒤에 그 파일 자체를 확인한다(확인과 열기 사이에 바뀌는 일을 막음). */
-async function withFile<T>(p: string, use: (f: FileHandle, size: number, stamp: string) => Promise<T | null>): Promise<T | null> {
-  if (!(await stat(p).then((s) => s.isFile(), () => false))) return null;
-  const f = await openFile(p, "r").catch(() => null);
+/** 연 뒤에 그 파일 자체를 확인한다(확인과 열기 사이에 바뀌는 일을 막음). strict면 읽기 오류를 null로 삼키지 않고 던진다. */
+export async function withFile<T>(p: string, use: (f: FileHandle, size: number, stamp: string) => Promise<T | null>, strict = false): Promise<T | null> {
+  const no = (e: unknown) => { if (strict) throw e; return null; };
+  if (!(await stat(p).then((s) => s.isFile(), (e) => no(e) ?? false))) return null;
+  const f = await openFile(p, "r").catch(no);
   if (!f) return null;
-  try { const s = await f.stat(); return s.isFile() && s.size ? await use(f, s.size, `${s.ino}:${s.size}:${s.mtimeMs}`) : null; } catch { return null; } finally { await f.close(); }
+  try { const s = await f.stat(); return s.isFile() && s.size ? await use(f, s.size, `${s.ino}:${s.size}:${s.mtimeMs}`) : null; } catch (e) { return no(e); } finally { await f.close(); }
 }
 
 /** 그림 머리말에 적힌 가로 × 세로. 모르는 형식이면 null이고, 그러면 펼치지 않는다. */
@@ -80,7 +92,7 @@ export async function text(path: unknown): Promise<string | null> {
     if (buffer.subarray(0, bytesRead).includes(0)) return null;
     // stream: 4KB 끝에서 잘린 글자는 버리고, UTF-8이 아니면 깨진 글 대신 안 띄운다.
     const all = new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, bytesRead), { stream: true });
-    return SECRET_TEXT.test(all) ? null : all.split(/\r?\n/).slice(0, 10).map((l) => l.slice(0, 160)).join("\n").trimEnd() || null;
+    return secret(all) ? null : all.split(/\r?\n/).slice(0, 10).map((l) => l.slice(0, 160)).join("\n").trimEnd() || null;
   });
 }
 

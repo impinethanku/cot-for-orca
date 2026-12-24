@@ -38,8 +38,8 @@ export async function front(id: string): Promise<Front> {
   const workspace = identity === null ? id : await aliasOf(identity);
   const at = await layoutOf(workspace), here = workspace ? { workspace } : {};
   if (!workspace || !at.groups) {
-    // 이 컴퓨터의 기록에 없다. 앞에 열린 게 다른 컴퓨터의 것이면 기다려도 안 나온다.
-    const elsewhere = typeof at.host === "string" && at.host !== "local" && (identity !== null || at.open === id);
+    // 이 컴퓨터의 기록에 없다. 앞에 열린 게 다른 컴퓨터의 것이면 기다려도 안 나온다. 저장소 워크트리의 키에는 worktree:가 붙어 있다.
+    const elsewhere = typeof at.host === "string" && at.host !== "local" && (identity !== null || at.open === id || at.open === `worktree:${id}`);
     return elsewhere ? { state: "remote" } : { state: "loading", ...here };
   }
   // 앞에 있는 칸을 모르면 아무 칸이나 고르지 않는다. 탭 이름이라도 있으면 그 탭, 그것도 없으면 적힐 때까지 기다린다.

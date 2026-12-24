@@ -128,7 +128,7 @@ button:focus-visible, #set input:focus-visible { outline: 2px solid var(--orca-r
 @media (prefers-reduced-motion: reduce) { .thought { transition: none; } .thought.in, .cursor i, .dots i { animation: none; } .tri svg { transition: none; } }
 #list { transition: opacity 0.2s; }
 #list.stale { opacity: 0.45; }
-.stale .dots, .stale .cursor { visibility: hidden; }
+.stale .dots, .stale .flow, .stale .cursor { visibility: hidden; }
 .thought small { display: block; margin-top: 4px; font-size: 12px; color: var(--orca-muted-foreground); }
 #seek { margin-right: -6px; }
 #find { display: flex; align-items: center; gap: 6px; padding: 5px 8px 5px 16px; border-bottom: 1px solid var(--orca-border); }

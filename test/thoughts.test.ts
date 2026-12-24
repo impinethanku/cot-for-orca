@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import fsp from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dwell, keep, sentences } from "../src/lines.ts";
@@ -10,7 +12,7 @@ import { joinParts, type Item } from "../src/parts.ts";
 import { strings } from "../src/strings.ts";
 import { kind } from "../src/safe.ts";
 import { toMarkdown } from "../src/export.ts";
-import { builder, stateOf, toItems, workPart } from "../src/thoughts.ts";
+import { botName, builder, stateOf, toItems, workPart } from "../src/thoughts.ts";
 
 const ko = strings("ko-KR"), txt = (i: Item) => i.parts ? joinParts(i.parts, i.more ?? 0, ko) : i.text;
 const msg = (id: string, role: string, text: string, state = "completed") => ({ item_id: id, kind: "message", message_role: role, lifecycle_state: state, blocks: JSON.stringify([{ type: "text", text }]) });
@@ -86,6 +88,69 @@ test("글 파일은 앞 열 줄만", async () => {
     for (const b of ["const maxTokens = 100000000;", "const name = \"a long ordinary value\";", "import { tokenizer } from \"./tokenizer.ts\";", "const apiKey = \"\";", "const read = (token: Token) => x;", 'let clientSecret: string; const label = "ExampleTextOnly1234";', 'type User = { secret?: string; }; const title = "ExampleTextOnly1234";']) assert.equal(await text(put("n.ts", b)), b);
   } finally { rmSync(dir, { recursive: true }); }
 });
+test("Authorization: Bearer 토큰이 있는 글은 안 띄움", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cot-")), put = (n: string, b: string) => { const p = join(dir, n); writeFileSync(p, b); return p; };
+  try {
+    for (const [n, b] of [["a.sh", 'curl -H "Authorization: Bearer FIXTURE0000000000000000" https://example.invalid/x'], ["b.md", "curl -H 'authorization: bearer FIXTURE.0000-0000_0000~00/0+0=' x"], ["c.ts", 'fetch(u, { headers: { "Authorization": "Bearer FIXTURE0000000000000000" } });'], ["d.py", "headers = {'Authorization': 'Bearer FIXTURE0000000000000000'}"]] as const) assert.equal(await text(put(n, b)), null, b);
+    for (const [n, b] of [["e.md", "## Bearer auth\nSend a bearer token in the Authorization header."], ["f.ts", "headers: { Authorization: `Bearer ${token}` },"], ["g.sh", 'curl -H "Authorization: Bearer $TOKEN" https://example.invalid/x'], ["h.ts", "function bearer(value: string) { return value; }"], ["i.md", "Authorization: Bearer tokens expire."]] as const) assert.equal(await text(put(n, b)), b, b);
+    // 4KB만 읽지만, 긴 글에서도 정규식이 느려지지 않는지 본다.
+    const start = performance.now();
+    for (const b of ["Authorization: Bearer ".repeat(180), `authorization:${" ".repeat(4000)}bearer`, `Authorization: Bearer ${"a".repeat(4000)}`.slice(0, 4000)]) await text(put("long.md", b));
+    assert.ok(performance.now() - start < 1000);
+  } finally { rmSync(dir, { recursive: true }); }
+});
+test("대괄호와 따옴표가 있는 이름에 Authorization을 대입해도 안 띄움", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cot-")), put = (n: string, b: string) => { const p = join(dir, n); writeFileSync(p, b); return p; };
+  try {
+    for (const [n, b] of [["a.ts", 'headers["Authorization"] = "Bearer FIXTURE0000000000000000";'], ["b.py", "headers['Authorization'] = 'Bearer FIXTURE0000000000000000'"], ["c.js", "req.headers.authorization = `Bearer FIXTURE0000000000000000`;"], ["d.ts", 'const h = { ["Authorization"]: "Bearer FIXTURE0000000000000000" };'], ["e.sh", "AUTHORIZATION=Bearer FIXTURE0000000000000000"]] as const) assert.equal(await text(put(n, b)), null, b);
+    for (const [n, b] of [["f.ts", 'headers["Authorization"] = `Bearer ${token}`;'], ["g.ts", 'headers["Authorization"] = "Bearer " + token;'], ["h.ts", 'if (headers["Authorization"] === "Bearer") return;'], ["i.py", "headers['Authorization'] = get_bearer(token)"], ["j.md", "Set Authorization = Bearer tokens."], ["k.ts", 'const ok = headers["Authorization"]?.startsWith("Bearer ");']] as const) assert.equal(await text(put(n, b)), b, b);
+    // 4KB만 읽지만, 긴 글에서도 정규식이 느려지지 않는지 본다.
+    const start = performance.now();
+    for (const b of ['headers["Authorization"] = "Bearer '.repeat(110), `authorization"]${" ".repeat(2000)}=${" ".repeat(2000)}bearer`, `Authorization"] = Bearer ${"a".repeat(4000)}`.slice(0, 4000), '["Authorization"]='.repeat(220)]) await text(put("long.md", b));
+    assert.ok(performance.now() - start < 1000);
+  } finally { rmSync(dir, { recursive: true }); }
+});
+test("Authorization을 함수 인자나 =>로 넘긴 Bearer 토큰도 안 띄움", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cot-")), put = (n: string, b: string) => { const p = join(dir, n); writeFileSync(p, b); return p; };
+  try {
+    for (const [n, b] of [["a.js", 'req.setRequestHeader("Authorization", "Bearer FIXTURE0000000000000000");'], ["b.ts", "headers.set('Authorization', 'Bearer FIXTURE0000000000000000');"], ["c.go", 'req.Header.Set("Authorization", "Bearer FIXTURE0000000000000000")'], ["d.php", "$h = ['Authorization' => 'Bearer FIXTURE0000000000000000'];"], ["e.rb", 'h = { "authorization" => "bearer FIXTURE.0000-0000_0000~00/0+0=" }']] as const) assert.equal(await text(put(n, b)), null, b);
+    for (const [n, b] of [["f.sh", "req.Header.Set(\"Authorization\", \"Bearer $TOKEN\")"], ["g.ts", "headers.set('Authorization', `Bearer ${token}`);"], ["h.md", 'req.setRequestHeader("Authorization", "Bearer <YOUR_TOKEN>");'], ["i.php", "$h = ['Authorization' => 'Bearer {{token}}'];"], ["j.ts", 'headers.set("Authorization", "Bearer " + token);'], ["k.md", "Set Authorization, Bearer tokens and cookies in the request."]] as const) assert.equal(await text(put(n, b)), b, b);
+    // 4KB만 읽지만, 긴 글에서도 정규식이 느려지지 않는지 본다.
+    const start = performance.now();
+    for (const b of ['set("Authorization", "Bearer '.repeat(140), `"authorization"${" ".repeat(4000)},`, `'Authorization'${" ".repeat(2000)}=>${" ".repeat(2000)}'bearer`, `"Authorization", "Bearer ${"a".repeat(4000)}`.slice(0, 4000), "'Authorization' => ".repeat(220)]) await text(put("long.md", b));
+    assert.ok(performance.now() - start < 1000);
+  } finally { rmSync(dir, { recursive: true }); }
+});
+test("이름 없는 Bearer, 백틱 이름, Basic과 Token, 다른 비밀 이름의 대괄호 대입도 안 띄움", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cot-")), put = (n: string, b: string) => { const p = join(dir, n); writeFileSync(p, b); return p; };
+  try {
+    const hidden = [
+      'const auth = "Bearer FIXTURE0000000000000000"', "headers.set(`Authorization`, `Bearer FIXTURE0000000000000000`)", "const auth = 'Bearer eyJhbGciOiJIUzI1NiJ9.e30.FIXTURE0'",
+      "Authorization: Basic dXNlcjpwYXNzd29yZA==", 'headers["Authorization"] = "Basic dXNlcjpwYXNzd29yZA=="', 'setRequestHeader("Authorization", "Basic dXNlcjpwYXNzd29yZA==")', "Authorization: Token FIXTURE0000000000000000", "headers.set(`Authorization`, `Token FIXTURE0000000000000000`)",
+      'config["apiKey"] = "FIXTURE0000000000000000"', 'process.env["CLIENT_SECRET"] = "FIXTURE0000000000000000"', 'h["x-api-key"] = "FIXTURE0000000000000000"', 'user["password"] = "hunter2hunter2"', "config['apiKey'] = 'FIXTURE0000000000000000'",
+      // 지금처럼 숨긴다.
+      "Authorization: Bearer YOUR_ACCESS_TOKEN", 'curl -H "Authorization: Bearer YOUR_ACCESS_TOKEN"',
+    ];
+    for (const b of hidden) assert.equal(await text(put("s.ts", b)), null, b);
+    const shown = [
+      'const h = "Bearer YOUR_ACCESS_TOKEN"', "Send a Bearer token in the Authorization header.", "Bearer authentication is described in RFC 6750.", "Authorization: Basic authentication is supported.", 'const label = "Bearer token"',
+      'config["apiKey"] = process.env.API_KEY', 'config["apiKey"] = "<your key>"', 'obj["token"] = token', 'obj["secretName"] = getSecretName()', 'The `config["apiKey"]` = your key.',
+      ...["Bearer", "Basic", "Token"].flatMap((s) => ["$TOKEN", "${token}", "<YOUR_TOKEN>", "{{token}}"].flatMap((v) => [`Authorization: ${s} ${v}`, `headers.set(\`Authorization\`, \`${s} ${v}\`);`, `const auth = "${s} ${v}";`])),
+      // 평범한 글, 사용 설명, 타입 선언, 변수만 쓰는 코드.
+      'headers.set(`Authorization`, `Basic ${btoa(user + ":" + pass)}`);', "const auth = `Bearer ${accessToken}`;", 'type Scheme = "Bearer" | "Basic" | "Token";', 'const prefix = "Bearer ";',
+      'throw new Error("Bearer token missing from Authorization header");', "Use `Authorization: Token <api-token>` for legacy clients.", "Authorization: Basic <base64(user:pass)>", "Pass the token with `Authorization: Bearer`.",
+      'config["apiKey"] = config["apiKey"] ?? "";', "settings[\"password\"] = input.value;", 'secrets["apiKey"] = "${API_KEY}"', 'secrets["apiKey"] = "{{api_key}}"', 'env["TOKEN"] = "$TOKEN"', 'if (config["apiKey"] === "") throw new Error("missing");',
+      "interface Options { headers: Record<string, string>; token?: string }", 'const ok = h["Authorization"]?.startsWith("Basic ");',
+    ];
+    for (const b of shown) assert.equal(await text(put("n.ts", b)), b, b);
+    // 4KB만 읽지만, 새 갈래마다 긴 글에서도 정규식이 느려지지 않는지 본다.
+    const start = performance.now();
+    for (const b of ['"Bearer '.repeat(600), `"Bearer ${"a".repeat(4000)}`, `"Bearer${" ".repeat(4000)}`, `"Bearer ${"a".repeat(3980)}1`, '"Bearer aaaaaaaaaaaaaaaaaaaaaaaa '.repeat(200),
+      "`Authorization`, `Bearer ".repeat(200), `\`authorization\`${" ".repeat(2000)},${" ".repeat(1990)}\`basic`, `Authorization: Basic ${"a".repeat(4000)}`, "Authorization: Token ".repeat(200), `"Authorization", "Token ${"a".repeat(4000)}`,
+      'config["apiKey"] = "'.repeat(200), `x["token"]${" ".repeat(2000)}=${" ".repeat(1990)}"`, `x["password"] = "${"a".repeat(4000)}`, '["secret"]'.repeat(400)]) await text(put("long.md", b.slice(0, 4000)));
+    assert.ok(performance.now() - start < 1000);
+  } finally { rmSync(dir, { recursive: true }); }
+});
 test("열 수 있는 파일만", async () => {
   if (win) { assert.equal(local("C:/a/b.png"), "C:\\a\\b.png"); assert.equal(local("/c/a/b.png"), "c:\\a\\b.png");
     for (const p of ["\\\\server\\a.png", "C:\\Users\\x\\CrossDevice\\p\\a.png", 'C:\\a" /x.png', "b.png", null]) assert.equal(local(p), null); }
@@ -125,6 +190,29 @@ test("긴 명령은 잘라 보내고 표시를 남김", () => {
   assert.equal(it!.parts![0]!.text.length, 161); assert.equal(it!.parts![0]!.cut, "9"); assert.equal(workPart(row, "", 20_000).text.length, 505);
   assert.equal(toItems([{ ...row, command: "ls" }])[0]!.parts![0]!.cut, undefined);
 });
+test("짧아도 여러 줄인 명령은 접힌 줄만 한 줄이고 원문을 다시 받을 표시를 남김", () => {
+  const row = { ...tool("8", "Bash"), command: "python x.py # note\nrm -rf build" }, [it] = toItems([row]);
+  assert.equal(it!.parts![0]!.text, "python x.py # note rm -rf build"); assert.equal(it!.parts![0]!.cut, "8");
+  assert.equal(workPart(row).text, "python x.py # note\nrm -rf build");
+  assert.equal(toItems([{ ...row, command: "a  b" }])[0]!.parts![0]!.cut, "8");
+  for (const command of ["ls -la", "  git status  "]) assert.equal(toItems([{ ...row, command }])[0]!.parts![0]!.cut, undefined, command);
+  assert.equal(toItems([{ ...tool("9", "Read"), path: "/a/b.md" }])[0]!.parts![0]!.cut, undefined);
+});
+test("접힌 글이 같아도 원문이 다른 명령은 둘 다 남고, 원문까지 같으면 하나만 남음", () => {
+  const sh = (id: string, command: string, state = "completed") => ({ ...tool(id, "Bash", state), command }), long = (tail: string) => `echo ${"a".repeat(200)} ${tail}`;
+  const cuts = (rows: object[]) => { const [it] = toItems(rows as any); return it!.parts!.map((p) => p.cut ?? p.text); };
+  assert.deepEqual(cuts([sh("1", "echo a\nrm b"), sh("2", "echo a rm b")]), ["1", "echo a rm b"]);
+  assert.deepEqual(cuts([sh("1", "echo a rm b"), sh("2", "echo a\nrm b")]), ["echo a rm b", "2"]);
+  assert.deepEqual(cuts([sh("1", long("x")), sh("2", long("y"))]), ["1", "2"]);
+  // 원문까지 같으면 지금처럼 앞의 것을 지우고 뒤의 것이 끝에 남는다(실패 표시도 뒤의 것).
+  const [same] = toItems([sh("1", "echo a\nrm b", "failed"), sh("2", "ls"), sh("3", "echo a\nrm b")] as any);
+  assert.deepEqual(same!.parts!.map((p) => [p.text, p.cut, !!p.bad]), [["ls", undefined, false], ["echo a rm b", "3", false]]);
+  assert.deepEqual(cuts([sh("1", long("x")), sh("2", long("y")), sh("3", long("x"))]), ["2", "3"]);
+  // 나눠 읽어도 같고, 30개 한도와 앞의 개수도 맞는다. 화면으로 가는 줄에는 원문을 싣지 않는다.
+  const b = builder(); for (let i = 0; i < 33; i++) b.push(sh(`c${i}`, long(String(i))) as any); b.push(sh("again", long("32")) as any);
+  const [it] = b.out; assert.deepEqual([it!.parts!.length, it!.more, it!.parts!.at(-1)!.cut, it!.parts![0]!.cut], [30, 3, "again", "c3"]);
+  assert.ok(it!.parts!.every((p) => p.text.length <= 161)); assert.ok(!JSON.stringify(b.out).includes(" 32"));
+});
 test("걸린 시간과 기다린 시간", () => {
   const M = 60_000, T = 1e12, at = (r: object, m: number, done?: number) => ({ ...r, seen: T + m * M, ...(done !== undefined && { done: T + done * M }) }) as any;
   const u = (id: string) => ({ ...msg(id, "user", ""), ask: id, typed: 1 }), run = (rows: any[]) => { const b = builder(); rows.forEach(b.push); const now = b.now(); return [b.out.map((i) => [i.kind, i.gap ? (i.gap.to - i.gap.from) / M : i.ms === undefined ? null : i.ms / M]), now]; };
@@ -153,4 +241,44 @@ test("오류 정보에는 정해 둔 종류 이름만", () => {
   const errs = [new Error("Failed to parse secret-report.md"), new SyntaxError("Unexpected token my-private-chat-text in JSON"), new ReferenceError("accountToken_123secret is not defined"), Object.assign(new Error("open C:\\Users\\kim\\비밀 계획.md"), { name: "plan v2 final" }), Object.assign(new Error("x"), { code: "rate_limited" }), Object.assign(new Error("x"), { code: "accountToken_123secret" }), "비밀 계획", null, { name: { toString: () => "secret-report.md" } }];
   const out = errs.map(kind); assert.deepEqual(out, ["Error", "SyntaxError", "ReferenceError", "Error", "Error (rate_limited)", "Error", "Error", "Error", "Error"]);
   for (const w of leak) assert.ok(!out.join(" ").includes(w), w);
+});
+test("bot.json을 빨리 못 읽으면 기다리지 않고, 늦은 읽기는 폴더마다 하나만", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cot-"));
+  try {
+    writeFileSync(join(dir, "bot.json"), JSON.stringify({ name: "봇" }));
+    assert.equal(await botName(dir), "봇");
+    assert.equal(await botName(join(dir, "none")), ""); assert.equal(await botName(""), "");
+  } finally { rmSync(dir, { recursive: true }); }
+  // 느린 네트워크 폴더 대신 늦게 끝나는 읽기를 넣는다.
+  let calls = 0, finish!: (name: string) => void;
+  const slow = () => { calls++; return new Promise<string>((done) => { finish = done; }); };
+  const start = performance.now();
+  assert.equal(await botName("/slow/a", slow, 50), "");
+  assert.equal(await botName("/slow/a", slow, 50), "");
+  assert.ok(performance.now() - start < 1000);
+  // 앞의 읽기가 안 끝났으면 새로 읽지 않는다.
+  assert.equal(calls, 1);
+  finish("늦은 봇"); await new Promise((r) => setTimeout(r));
+  // 끝난 뒤에는 다시 읽고, 또 늦으면 마지막으로 읽은 이름을 쓴다(이름이 provider와 번갈아 바뀌지 않게).
+  assert.equal(await botName("/slow/a", slow, 50), "늦은 봇"); assert.equal(calls, 2);
+  finish("새 이름"); await new Promise((r) => setTimeout(r));
+  assert.equal(await botName("/slow/a", async () => "빠른 봇", 50), "빠른 봇");
+});
+test("빈 bot.json을 읽은 직후에 저장이 끝나도 앞서 읽은 이름을 지키고, 다음 읽기에 새 이름이 보임", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cot-")), file = join(dir, "bot.json"), open = fsp.open;
+  try {
+    writeFileSync(file, '{"name":"봇"}');
+    assert.equal(await botName(dir), "봇");
+    writeFileSync(file, "");
+    // 빈 파일을 열었다 닫는 순간 저장이 끝난다.
+    fsp.open = (async (...a: Parameters<typeof open>) => {
+      const h = await open(...a), close = h.close.bind(h);
+      h.close = async () => { await close(); writeFileSync(file, '{"name":"새 이름"}'); };
+      return h;
+    }) as typeof open;
+    syncBuiltinESMExports();
+    assert.equal(await botName(dir), "봇");
+    fsp.open = open; syncBuiltinESMExports();
+    assert.equal(await botName(dir), "새 이름");
+  } finally { fsp.open = open; syncBuiltinESMExports(); rmSync(dir, { recursive: true, force: true }); }
 });

@@ -2,9 +2,12 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import fsp from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import activate from "../src/worker.ts";
 import { orcaDir } from "../src/records.ts";
 import { LONG } from "../src/thoughts.ts";
@@ -60,6 +63,11 @@ test("다른 컴퓨터의 작업 공간을 보고 있으면 기다리지 않고 
   doc(["activeWorkspaceExecutionHostId"], "runtime:r1"); doc(["activeWorkspaceKey"], "folder:far");
   now = { workspaceId: "folder:far" }; assert.deepEqual(await ask("read"), { why: "remote" });
   now = { workspaceId: "identity:wt2:local:far" }; assert.deepEqual(await ask("read"), { why: "remote" });
+  // 저장소 워크트리는 화면 배치에 worktree:를 붙여 적고, 플러그인에는 붙이지 않고 알려 준다.
+  doc(["activeWorkspaceKey"], "worktree:repo1::/srv/app");
+  now = { workspaceId: "repo1::/srv/app" }; assert.deepEqual(await ask("read"), { why: "remote" });
+  now = { workspaceId: "repo1::/srv/other" }; assert.deepEqual(await ask("read"), { why: "loading" });
+  doc(["activeWorkspaceKey"], "folder:far");
   // 방금 만든 이 컴퓨터의 작업 공간은 아직 안 적혔을 뿐이다.
   now = { workspaceId: "folder:new" }; assert.deepEqual(await ask("read"), { why: "loading" });
   now = { workspaceId: "folder:a" }; assert.equal((await ask("read")).chat.id, "a");
@@ -86,6 +94,13 @@ test("옛 기록과 숨긴 줄, 다른 패널의 채팅은 안 줌", async () =>
   assert.deepEqual(await ask("full", { id: "f", epoch: "e1", items: ["x", "h", "t"] }), { texts: { x: `NOW\n${"y".repeat(400)}` } });
   assert.equal(await ask("full", { id: "f", epoch: "e0", items: ["x"] }), null); assert.equal(await ask("full", { id: "f", epoch: "e1", items: ["x"] }, "p2"), null);
   assert.ok(!JSON.stringify(c).includes("FIXTURE"));
+});
+test("여러 줄 명령은 복사할 때 줄바꿈이 있는 원문을 받음", async () => {
+  chat("ml", "folder:ml"); tab("folder:ml", "structured-agent-session-ml"); tool("ml", "c", { command: "python x.py # note\nrm -rf build" });
+  now = { workspaceId: "folder:ml" }; const [part] = (await ask("read")).chat.items[0].parts;
+  assert.deepEqual([part.text, part.cut], ["python x.py # note rm -rf build", "c"]);
+  assert.deepEqual(await ask("full", { id: "ml", epoch: "e1", items: ["c"] }), { texts: { c: "python x.py # note\nrm -rf build" } });
+  now = { workspaceId: "folder:a" };
 });
 test("내보내기는 원문 전체이고 두 채팅이 안 섞임", async () => {
   j.exec("BEGIN");
@@ -192,6 +207,14 @@ test("채팅을 옮기면 다음 확인 전에도 앞 채팅을 안 줌", async 
   const slow = ask("full", { ...at, items: ["c"] }, "px"); now = { workspaceId: "folder:y" }; assert.equal(await slow, null, "읽는 사이에 옮김");
   now = { workspaceId: "folder:x" }; const late = ask("read", {}, "px"); now = { workspaceId: "folder:y" }; assert.deepEqual(await late, { why: "loading" }, "늦게 온 앞 채팅은 안 보냄"); assert.equal((await ask("read", {}, "px")).chat.id, "y");
 });
+test("빈 목록으로 원문을 물으면 지금 채팅일 때만 답하고, 옮긴 뒤에는 null", async () => {
+  // 패널은 받는 중에 null이 오면 이것으로 채팅을 옮겼는지(받던 글을 버림) 글만 바뀌었는지(다 받은 글은 둠) 가린다.
+  for (const id of ["s1", "s2"]) { chat(id, `folder:${id}`); tab(`folder:${id}`, `structured-agent-session-${id}`); tool(id, "c", { command: `${id} command` }); }
+  const at = { id: "s1", epoch: "e1" };
+  now = { workspaceId: "folder:s1" }; await ask("read", {}, "ps");
+  assert.deepEqual(await ask("full", { ...at, items: [] }, "ps"), { texts: {} });
+  now = { workspaceId: "folder:s2" }; assert.equal(await ask("full", { ...at, items: [] }, "ps"), null);
+});
 test("기록 파일이 아직 없으면 기다리고, 생기면 읽음", async () => {
   const list = join(dir, "orca-profile-index.json"); now = { workspaceId: "folder:a" };
   writeFileSync(list, JSON.stringify({ activeProfileId: "fresh" })); assert.deepEqual(await ask("read"), { why: "loading" });
@@ -240,6 +263,52 @@ test("링크는 실제 파일 이름으로 판단", async (c) => {
   const target = join(work, "secret.env"), link = join(work, "notes.md"); writeFileSync(target, "A=1");
   try { symlinkSync(target, link); } catch { return c.skip("링크를 만들 권한이 없음"); }
   row("v", "ln", "tool-call", { name: "Read", input: { file_path: link } }); now = { workspaceId: "folder:v" }; await ask("read"); assert.equal(await ask("text", { id: "v", epoch: "e1", path: link }), null);
+});
+
+test("bot.json은 이 컴퓨터의 작은 보통 파일만 읽음", async (c) => {
+  const bot = async (id: string, folder: string, location: object = { executionHostId: "local", wslDistro: null }) => {
+    j.prepare("INSERT OR REPLACE INTO journal_chat_state VALUES (?, ?, 'e1', 0)").run(id, `folder:${id}`);
+    j.prepare("INSERT OR REPLACE INTO agent_session_records VALUES (?, ?)").run(id, JSON.stringify({ provider: "agent", launchDirectory: folder, location }));
+    tab(`folder:${id}`, `structured-agent-session-${id}`); think(id, "1", "생각."); now = { workspaceId: `folder:${id}` };
+    return (await ask("read")).chat.bot;
+  };
+  const folder = (n: string, body?: string) => { const d = join(dir, n); mkdirSync(d); if (body !== undefined) writeFileSync(join(d, "bot.json"), body); return d; };
+  assert.equal(await bot("b1", folder("bot-ok", '{"name":"리뷰 봇"}')), "리뷰 봇");
+  assert.equal(await bot("b2", folder("bot-none")), "agent");
+  assert.equal(await bot("b3", folder("bot-bad", "{")), "agent");
+  assert.equal(await bot("b4", folder("bot-big", JSON.stringify({ name: "큰 봇", pad: "x".repeat(70 * 1024) }))), "agent");
+  // 다른 컴퓨터나 WSL의 채팅은 이 컴퓨터에 같은 경로가 있어도 읽지 않는다.
+  const same = folder("bot-far", '{"name":"이 컴퓨터의 봇"}');
+  assert.equal(await bot("b5", same, { executionHostId: "ssh-1", wslDistro: null }), "agent");
+  assert.equal(await bot("b6", same, { executionHostId: "local", wslDistro: "Ubuntu" }), "agent");
+  if (process.platform === "win32") assert.equal(await bot("b7", "\\\\server\\share\\bot"), "agent");
+  else {
+    // 이름 붙은 파이프는 읽으면 워커가 멈춘다. 장치를 가리키는 링크도 보통 파일이 아니다.
+    const fifo = folder("bot-fifo"); try { execFileSync("mkfifo", [join(fifo, "bot.json")]); } catch { return c.skip("mkfifo가 없음"); }
+    assert.equal(await bot("b8", fifo), "agent");
+    const dev = folder("bot-dev"); symlinkSync("/dev/zero", join(dev, "bot.json"));
+    assert.equal(await bot("b9", dev), "agent");
+  }
+  now = { workspaceId: "folder:a" };
+});
+
+test("bot.json을 늦게 읽으면 새 기록이 없어도 다음 확인에서 진짜 이름을 줌", async () => {
+  const d = join(dir, "bot-slow"), id = "bs"; mkdirSync(d); writeFileSync(join(d, "bot.json"), '{"name":"리뷰 봇"}');
+  // 느린 폴더 대신 처음 한 번만 bot.json의 실제 위치를 늦게 알려 준다.
+  const realpath = fsp.realpath; let n = 0;
+  fsp.realpath = (async (f: any, ...a: any[]) => { if (String(f) === join(d, "bot.json") && n++ === 0) await new Promise((r) => setTimeout(r, 600)); return (realpath as any)(f, ...a); }) as any;
+  syncBuiltinESMExports();
+  try {
+    j.prepare("INSERT OR REPLACE INTO journal_chat_state VALUES (?, ?, 'e1', 0)").run(id, `folder:${id}`);
+    j.prepare("INSERT OR REPLACE INTO agent_session_records VALUES (?, ?)").run(id, JSON.stringify({ provider: "agent", launchDirectory: d, location: { executionHostId: "local", wslDistro: null } }));
+    tab(`folder:${id}`, `structured-agent-session-${id}`); think(id, "1", "생각."); now = { workspaceId: `folder:${id}` };
+    const start = performance.now(), c = (await ask("read")).chat;
+    assert.ok(performance.now() - start < 600, "확인은 bot.json을 기다리지 않음"); assert.equal(c.bot, "agent");
+    await new Promise((r) => setTimeout(r, 1000));
+    const r = await ask("read", { id, rev: c.rev }); assert.equal(r.chat?.bot, "리뷰 봇");
+    // 이름이 그대로면 다시 바뀐 게 없다.
+    assert.deepEqual(await ask("read", { id, rev: r.chat.rev }), { same: true });
+  } finally { fsp.realpath = realpath; syncBuiltinESMExports(); now = { workspaceId: "folder:a" }; }
 });
 
 test("표시줄 버튼은 누른 그 판의 키만 고름", async () => {
