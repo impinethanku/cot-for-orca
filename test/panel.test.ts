@@ -233,6 +233,31 @@ test("채팅이 그대로인지 묻는 답이 안 와도 한도가 지나면 받
     assert.deepEqual([...kept], []);
   }
 });
+test("원문의 답이 안 와도 한도가 지나면 실패로 끝나고, 늦게 온 답은 버림", async () => {
+  const slow = 20, coming = new Map<string, Promise<boolean>>();
+  // 끝나지 않으면 시험이 멈추지 않고 "stuck"이 된다.
+  const ends = async (p: Promise<unknown>) => { let cap: ReturnType<typeof setTimeout> | undefined; try { return await Promise.race([p.then((v) => v, () => "failed"), new Promise((done) => { cap = setTimeout(done, 1000, "stuck"); })]); } finally { clearTimeout(cap); } };
+  // 첫 조각부터 답이 없거나, 한 키를 다 받은 뒤의 조각에 답이 없다. 다 받은 키는 채팅이 그대로일 때만 남는다.
+  for (const first of [true, false]) for (const same of [true, false]) {
+    const kept = new Map<string, string>();
+    let answer = (_: Texts | null) => {};
+    const never = () => new Promise<Texts | null>((done) => { answer = done; });
+    const ask = (from?: Texts["next"]) => (first || from ? never() : Promise.resolve<Texts | null>({ texts: { k1: "ONE", k2: "tw" }, next: { item: "k2", at: 2, of: 3 } }));
+    const start = () => share(coming, ["k1", "k2"], () => pull(ask, (k, v) => { kept.set(k, v); }, () => false, async () => same, 100, 1000, slow))[0]!;
+    assert.equal(await ends(start()), "failed");
+    const left = !first && same ? [["k1", "ONE"]] : [];
+    assert.deepEqual([...kept], left);
+    answer({ texts: { k1: "LATE", k2: "LATE" } }); await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual([...kept], left);
+    // 같은 키를 바로 다시 물을 수 있다.
+    assert.equal(coming.size, 0);
+  }
+  // 한도 안의 느린 답은 버리지 않는다. 한도는 조각마다 따로 잰다.
+  const parts: Texts[] = [1, 2, 3, 4].map((n) => ({ texts: { k: String(n) }, ...(n < 4 && { next: { item: "k", at: n, of: 4 } }) }));
+  const kept = new Map<string, string>();
+  assert.equal(await pull(async () => { await new Promise((r) => setTimeout(r, 60)); return parts.shift()!; }, (k, v) => { kept.set(k, v); }, () => false, async () => true, 100, 1000, 200), true);
+  assert.equal(kept.get("k"), "1234");
+});
 test("한도 안에 온 답은 그대로 쓰고 타이머를 남기지 않음", async () => {
   const timers = () => process.getActiveResourcesInfo().filter((x) => x === "Timeout").length, had = timers();
   assert.equal(await within(Promise.resolve(true), 60_000), true);
