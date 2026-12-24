@@ -1,4 +1,4 @@
-import { anew, clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, outdated, pull, refill, reflow, retip, sameChat, sentences, settle, share, sink, spare, stick, whole1 } from "../src/lines.ts";
+import { ageing, anew, clockReserve, clockWide, dwell, evict, fitCount, flowAt, keep, outdated, pull, refill, reflow, retip, sameChat, sentences, settle, share, sink, spare, stick, strayed, whole1 } from "../src/lines.ts";
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
@@ -296,6 +296,7 @@ function mark() {
     if (dots.parentElement !== home || (home === list && !chat?.idle && list.lastElementChild !== dots)) {
       // 점 셋 위에 복사 단추가 있었으면 unflow()처럼 지우지 않고 원래 줄의 제자리로 옮긴다.
       const row = dots.parentElement, had = dots.contains(copy);
+      if (strayed(!!over && over === dots.querySelector("time"), row?.dataset.key, home.dataset.key)) hidePeek();
       home.append(dots);
       if (had && row?.isConnected && row !== list) { spot(row).append(copy); dock(row); } else if (had) copy.remove();
     }
@@ -310,15 +311,24 @@ dots.className = "dots"; dots.setAttribute("aria-hidden", "true"); dots.innerHTM
 const flow = document.createElement("time"); flow.className = "flow"; flow.append("");
 /** 흐르는 시간을 뺀다. 복사 단추가 그 안에 있었으면 지우지 않고 같은 줄의 제자리로 옮긴다(마우스가 단추 위에 있어도 그대로 눌린다).
  * 그 시간 몫으로 비워 둔 폭은 줄을 다시 맞춰 돌려준다. 시간이 확정돼 이미 다시 맞춘 줄, 없어진 줄, 펼친 줄은 두지 않는다(reflow).
- * 다시 맞추면 글이 새로 그려지므로 복사 단추는 그 뒤에 제자리로 옮긴다. */
-function unflow() {
+ * 다시 맞추면 글이 새로 그려지므로 복사 단추는 그 뒤에 제자리로 옮긴다. to는 곧 옮겨 갈 줄의 키. */
+function unflow(to?: string) {
   const row = flow.parentElement, had = flow.contains(copy);
+  if (strayed(over === flow, row?.dataset.key, to)) hidePeek();
   flow.remove();
   if (row && reflow(row.isConnected, opened.has(row.dataset.key ?? ""), Number(row.dataset.flow))) { const l = lines.find((x) => x.key === row.dataset.key); if (l) fit(row, l); }
   if (row?.isConnected && had) { spot(row).append(copy); dock(row); }
 }
-/** 마지막 생각이 얼마나 이어지고 있는지. 금방 지나가는 생각에는 안 띄운다. */
+/** 흐르는 시간들을 적고, 떠 있는 시간 말풍선을 거기에 맞춘다. */
 function tick() {
+  times();
+  const a = over as HTMLElement | null;
+  if (!a?.dataset.from) return;
+  const text = clock(a), next = ageing(a.getClientRects().length > 0, a.textContent, peek.textContent, text);
+  if (next === "close") hidePeek(); else if (next) tip(a);
+}
+/** 마지막 생각이 얼마나 이어지고 있는지. 금방 지나가는 생각에는 안 띄운다. */
+function times() {
   const at = flowAt(lines, drawn, set.tools, !!chat?.since);
   const el = dots.querySelector<HTMLElement>("time")!, s = dots.isConnected && at === "dots" ? Date.now() - chat!.since! : 0, text = timeText(chat?.since ?? 0, s, true);
   const row = typeof at === "number" ? list.querySelector<HTMLElement>(`p.work[data-key="${CSS.escape(lines[at]!.key)}"]`) : null, ft = row ? timeText(chat!.since!, Date.now() - chat!.since!, true) : "";
@@ -329,7 +339,7 @@ function tick() {
   if (!row || !ft) unflow();
   else {
     const came = flow.parentElement !== row, changed = flow.firstChild!.textContent !== ft;
-    if (came) { unflow(); const before = row.querySelector(":scope > .copy, :scope > small, :scope > .dots"); if (before) before.before(flow); else row.append(flow); }
+    if (came) { unflow(row.dataset.key); const before = row.querySelector(":scope > .copy, :scope > small, :scope > .dots"); if (before) before.before(flow); else row.append(flow); }
     if (changed) flow.firstChild!.textContent = ft;
     // 시간이 이 줄로 옮겨 왔거나, 길어지거나 짧아져 폭이 바뀌면 보이는 일의 수와 펼치기 단추를 다시 맞춘다.
     const l = lines[at as number]!;

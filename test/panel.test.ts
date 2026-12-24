@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anew, clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, refill, reflow, reserve, retip, sameChat, settle, share, sink, spare, stick, whole1, within } from "../src/lines.ts";
+import { ageing, anew, clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, refill, reflow, reserve, retip, sameChat, settle, share, sink, spare, stick, strayed, whole1, within } from "../src/lines.ts";
 import type { Texts } from "../src/thoughts.ts";
 
 test("줄을 바꿔 넣은 뒤에는 따라가던 중일 때만 맨 아래로", () => {
@@ -168,6 +168,22 @@ test("마우스를 올려 둔 시간의 시각이 바뀔 때만 말풍선을 다
   assert.equal(retip(true, { from: "1000", to: "0" }, 1000, 0), false);
   // 마우스가 다른 곳에 있으면 띄우지 않는다.
   assert.equal(retip(false, { from: "1000", to: "0" }, 31_000, 0), false);
+});
+test("말풍선이 뜬 시간이 다른 줄로 옮겨 가거나 빠지면 말풍선을 닫음", () => {
+  // 다른 도구 줄로 옮겨 감, 도구가 끝나 빠짐, 줄에서 점 셋만 있는 새 줄로 옮겨 감.
+  assert.equal(strayed(true, "w1", "w2"), true);
+  assert.equal(strayed(true, "w1", undefined), true);
+  assert.equal(strayed(true, undefined, "w1"), true);
+  // 같은 줄이 다시 그려진 것이면 마우스도 그 자리에 있다.
+  assert.equal(strayed(true, "w1", "w1"), false);
+  assert.equal(strayed(false, "w1", "w2"), false);
+});
+test("시간이 사라지거나 비면 말풍선을 닫고, 떠 있는 동안 걸린 시간은 늘어남", () => {
+  assert.equal(ageing(false, "10초", "오후 5:25부터", "오후 5:25부터"), "close");
+  assert.equal(ageing(true, "", "오후 5:25부터", "오후 5:25부터"), "close");
+  assert.equal(ageing(true, "오후 5:25", "10초", "11초"), "write");
+  // 글이 그대로면 매초 아무것도 하지 않는다.
+  assert.equal(ageing(true, "10초", "오후 5:25부터", "오후 5:25부터"), "");
 });
 test("시간 글의 폭은 화면처럼 숫자 폭을 같게 재고, 숫자만 바뀐 글은 다시 재지 않음", () => {
   // 화면(tabular-nums)에 그려 잰 폭. Mac에서 캔버스는 "11분 11초"를 46.40px, "18분 38초"를 52.55px로 재지만 화면은 둘 다 54.38px이다.
