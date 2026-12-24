@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { ageing, anew, clockReserve, clockWide, evict, fitCount, flowAt, outdated, pull, refill, reflow, reserve, retip, sameChat, settle, share, sink, spare, stick, strayed, whole1, within } from "../src/lines.ts";
 import type { Texts } from "../src/thoughts.ts";
@@ -235,27 +235,29 @@ test("받는 중에 요청이 거절되면 채팅이 그대로일 때만 다 받
   await assert.rejects(pull(async () => { throw busy; }, () => {}, () => false, async () => { asked++; return true; }, 100), (e) => e === busy);
   assert.equal(asked, 0);
 });
-test("채팅이 그대로인지 묻는 답이 안 와도 한도가 지나면 받은 글을 버리고 끝남", async () => {
+/** 쌓인 일이 모두 끝날 때까지. 가짜 시계를 쓰는 시험에서도 진짜로 돈다. */
+const turn = () => new Promise<void>((done) => setImmediate(done));
+/** 가짜 시계가 ms만큼 간 뒤의 결과. 그때까지 끝나지 않았으면 시험이 멈추지 않고 "stuck"이 된다. */
+const after = async (t: TestContext, p: Promise<unknown>, ms: number) => { const r = p.then((v) => v, (e) => e); await turn(); t.mock.timers.tick(ms); return Promise.race([r, turn().then(() => "stuck")]); };
+test("채팅이 그대로인지 묻는 답이 안 와도 한도가 지나면 받은 글을 버리고 끝남", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const busy = new Error("busy"), wait = 20;
-  // 끝나지 않으면 시험이 멈추지 않고 "stuck"이 된다.
-  const ends = async (p: Promise<unknown>) => { let cap: ReturnType<typeof setTimeout> | undefined; try { return await Promise.race([p.then((v) => v, (e) => e), new Promise((done) => { cap = setTimeout(done, 1000, "stuck"); })]); } finally { clearTimeout(cap); } };
   for (const refuse of [true, false]) for (const late of ["yes", "no answer", "refused"]) {
     const kept = new Map<string, string>();
     let answer = () => {};
     const same = () => new Promise<boolean>((done, fail) => { answer = () => { if (late === "yes") done(true); else if (late === "refused") fail(new Error("late")); }; });
     const ask = async (from?: Texts["next"]): Promise<Texts | null> => { if (!from) return { texts: { k1: "ONE", k2: "tw" }, next: { item: "k2", at: 2, of: 3 } }; if (refuse) throw busy; return null; };
     // 거절된 길은 처음 거절된 까닭을, null 답의 길은 false를 준다.
-    assert.equal(await ends(pull(ask, (k, v) => { kept.set(k, v); }, () => false, same, 100, wait)), refuse ? busy : false);
+    assert.equal(await after(t, pull(ask, (k, v) => { kept.set(k, v); }, () => false, same, 100, wait), wait), refuse ? busy : false);
     assert.deepEqual([...kept], []);
     // 늦게 온 답은 아무 일도 하지 않는다(받지 않은 거절도 남기지 않는다).
-    answer(); await new Promise((r) => setTimeout(r, 5));
+    answer(); await turn();
     assert.deepEqual([...kept], []);
   }
 });
-test("원문의 답이 안 와도 한도가 지나면 실패로 끝나고, 늦게 온 답은 버림", async () => {
+test("원문의 답이 안 와도 한도가 지나면 실패로 끝나고, 늦게 온 답은 버림", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const slow = 20, coming = new Map<string, Promise<boolean>>();
-  // 끝나지 않으면 시험이 멈추지 않고 "stuck"이 된다.
-  const ends = async (p: Promise<unknown>) => { let cap: ReturnType<typeof setTimeout> | undefined; try { return await Promise.race([p.then((v) => v, () => "failed"), new Promise((done) => { cap = setTimeout(done, 1000, "stuck"); })]); } finally { clearTimeout(cap); } };
   // 첫 조각부터 답이 없거나, 한 키를 다 받은 뒤의 조각에 답이 없다. 다 받은 키는 채팅이 그대로일 때만 남는다.
   for (const first of [true, false]) for (const same of [true, false]) {
     const kept = new Map<string, string>();
@@ -263,18 +265,19 @@ test("원문의 답이 안 와도 한도가 지나면 실패로 끝나고, 늦�
     const never = () => new Promise<Texts | null>((done) => { answer = done; });
     const ask = (from?: Texts["next"]) => (first || from ? never() : Promise.resolve<Texts | null>({ texts: { k1: "ONE", k2: "tw" }, next: { item: "k2", at: 2, of: 3 } }));
     const start = () => share(coming, ["k1", "k2"], () => pull(ask, (k, v) => { kept.set(k, v); }, () => false, async () => same, 100, 1000, slow))[0]!;
-    assert.equal(await ends(start()), "failed");
+    assert.match(String(await after(t, start(), slow)), /late/);
     const left = !first && same ? [["k1", "ONE"]] : [];
     assert.deepEqual([...kept], left);
-    answer({ texts: { k1: "LATE", k2: "LATE" } }); await new Promise((r) => setTimeout(r, 5));
+    answer({ texts: { k1: "LATE", k2: "LATE" } }); await turn();
     assert.deepEqual([...kept], left);
     // 같은 키를 바로 다시 물을 수 있다.
     assert.equal(coming.size, 0);
   }
   // 한도 안의 느린 답은 버리지 않는다. 한도는 조각마다 따로 잰다.
   const parts: Texts[] = [1, 2, 3, 4].map((n) => ({ texts: { k: String(n) }, ...(n < 4 && { next: { item: "k", at: n, of: 4 } }) }));
-  const kept = new Map<string, string>();
-  assert.equal(await pull(async () => { await new Promise((r) => setTimeout(r, 60)); return parts.shift()!; }, (k, v) => { kept.set(k, v); }, () => false, async () => true, 100, 1000, 200), true);
+  const kept = new Map<string, string>(), all = pull(async () => { await new Promise((r) => setTimeout(r, slow - 1)); return parts.shift()!; }, (k, v) => { kept.set(k, v); }, () => false, async () => true, 100, 1000, slow);
+  for (let n = 1; n < 4; n++) assert.equal(await after(t, all, slow - 1), "stuck");
+  assert.equal(await after(t, all, slow - 1), true);
   assert.equal(kept.get("k"), "1234");
 });
 test("한도 안에 온 답은 그대로 쓰고 타이머를 남기지 않음", async () => {
