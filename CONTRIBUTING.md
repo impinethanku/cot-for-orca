@@ -11,6 +11,8 @@ orca plugin validate .
 orca plugin check .
 ```
 
+The tests don't run on macOS in CI, so run them on a real Mac before merging.
+
 To try your copy, add the folder under Settings → Plugins → Development folders.
 
 - Use made-up chats in tests, issues and screenshots.
