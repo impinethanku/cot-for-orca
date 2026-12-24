@@ -63,6 +63,11 @@ test("다른 컴퓨터의 작업 공간을 보고 있으면 기다리지 않고 
   doc(["activeWorkspaceExecutionHostId"], "runtime:r1"); doc(["activeWorkspaceKey"], "folder:far");
   now = { workspaceId: "folder:far" }; assert.deepEqual(await ask("read"), { why: "remote" });
   now = { workspaceId: "identity:wt2:local:far" }; assert.deepEqual(await ask("read"), { why: "remote" });
+  // 저장소 워크트리는 화면 배치에 worktree:를 붙여 적고, 플러그인에는 붙이지 않고 알려 준다.
+  doc(["activeWorkspaceKey"], "worktree:repo1::/srv/app");
+  now = { workspaceId: "repo1::/srv/app" }; assert.deepEqual(await ask("read"), { why: "remote" });
+  now = { workspaceId: "repo1::/srv/other" }; assert.deepEqual(await ask("read"), { why: "loading" });
+  doc(["activeWorkspaceKey"], "folder:far");
   // 방금 만든 이 컴퓨터의 작업 공간은 아직 안 적혔을 뿐이다.
   now = { workspaceId: "folder:new" }; assert.deepEqual(await ask("read"), { why: "loading" });
   now = { workspaceId: "folder:a" }; assert.equal((await ask("read")).chat.id, "a");
