@@ -11,7 +11,7 @@ orca plugin validate .
 orca plugin check .
 ```
 
-The tests don't run on macOS in CI, so run them on a real Mac before merging.
+The tests don't run on macOS in CI, so run them on a real Mac before merging. If you don't have a Mac, just open your pull request: we run them on ours before we merge it.
 
 To try your copy, add the folder under Settings → Plugins → Development folders.
 
