@@ -161,7 +161,7 @@ p.found { border-radius: 4px; background: color-mix(in srgb, var(--orca-ring) 22
 #set:popover-open { display: grid; grid-template-columns: max-content 108px; column-gap: 16px; }
 #set > * { grid-column: 1 / -1; }
 /* A newer release: its name, notes and button kept close together at the top of the settings. It takes the width the settings have. */
-#update { contain: inline-size; display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; min-height: 36px; padding: 2px 0; }
+#update { contain: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 36px; padding: 4px 0 6px; }
 #update[hidden], #whatsNew[hidden], #openPage[hidden] { display: none; }
 #update b { font-weight: 600; }
 #set #whatsNew { min-width: 0; padding: 0; border: 0; border-radius: 4px; color: var(--orca-muted-foreground); font-size: 12px; text-decoration: underline; }
