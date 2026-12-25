@@ -9,9 +9,14 @@ import type { Chat, Why } from "./parts.ts";
 import { strings } from "./strings.ts";
 import { full, read, revision, type Texts } from "./thoughts.ts";
 import { openPanel } from "./openpanel.ts";
+import { join } from "node:path";
+import { orcaDir } from "./records.ts";
+import { keepChecking, updates } from "./update.ts";
 
 /** orca-plugin.json의 version과 같게 둔다(시험이 확인). */
 const VERSION = "1.1.1";
+let stopChecking = () => {};
+export const deactivate = () => stopChecking();
 /** keep: /clear 앞의 생각도 보인다(설정). */
 type Ask = { id?: string; rev?: string; limit?: number; keep?: boolean };
 /** 패널에 마지막으로 보낸 채팅. 펼치기, 복사, 미리보기, 열기는 여기 있는 채팅과 파일만 받는다. */
@@ -24,6 +29,14 @@ export default function activate(orca: OrcaWorkerApi) {
   // 하단 표시줄의 CoT 칸을 누르면 패널을 연다. 표시줄 칸이 있으면 Orca가 워커를 계속 띄워 둔다.
   orca.commands.register("cot.openPanel", () => {
     openPanel().catch((error) => orca.log(`CoT: could not open the panel: ${(error as Error).message}`));
+  });
+  // 새 버전 알림: GitHub에는 하루에 한 번만 묻고, 패널에는 알아 둔 것만 알려 준다.
+  const update = updates({ installed: VERSION, file: join(orcaDir(), "cot-panel", "update.json") });
+  stopChecking = keepChecking(update.check);
+  orca.panels.handle("update", async (input) => {
+    const { on } = (input ?? {}) as { on?: boolean };
+    if (typeof on === "boolean" && (await update.setOn(on))) await update.check();
+    return update.current();
   });
   const sent = new Map<string, Sent>(), saving = new Map<string, Saving>();
   // 채팅이 아닌 탭으로 옮겼을 때 그대로 둘 채팅. 같은 작업 공간 안에서만 쓴다.

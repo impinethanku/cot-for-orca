@@ -2,6 +2,8 @@ import { ageing, anew, clockReserve, clockWide, dwell, evict, fitCount, flowAt, 
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
+import { noticeFor } from "../src/notice.ts";
+import type { Update } from "../src/update.ts";
 import type { Texts } from "../src/thoughts.ts";
 import type { Found, Hit } from "../src/find.ts";
 
@@ -39,7 +41,7 @@ const STEPS = [0, 1, 3, 5, 10, 30, 60], mins = (v: unknown, or: number) => (STEP
 const SIZES = [80, 85, 90, 95, 100, 110, 120, 130, 145, 160], LINES = [13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
 const near = (all: number[], v: number) => all.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)), next = (all: number[], v: number, by: number) => all[all.indexOf(v) + by] ?? v;
 /** 저장된 값을 읽는다. 없거나 이상하면 기본값. 빈 값을 넣으면 전부 기본값이다(설정 초기화). */
-const settings = (from: any) => ({ size: near(SIZES, Number(from.size) || 100), copy: from.copy !== false, align: ["center", "right"].includes(from.align) ? String(from.align) : "left", left: pad(from.left), right: pad(from.right), link: from.link !== false, brief: from.brief !== false, line: near(LINES, Number(from.line) || 17), quiet: mins(from.quiet, 10), clock: from.clock === true, keep: from.keep === true, tools: from.tools !== false, spot: typeof from.spot === "number" ? Math.min(95, Math.max(20, from.spot)) : 76, h24: typeof from.h24 === "boolean" ? from.h24 : !new Intl.DateTimeFormat(orca.locale, { hour: "numeric" }).resolvedOptions().hour12 });
+const settings = (from: any) => ({ size: near(SIZES, Number(from.size) || 100), copy: from.copy !== false, align: ["center", "right"].includes(from.align) ? String(from.align) : "left", left: pad(from.left), right: pad(from.right), link: from.link !== false, brief: from.brief !== false, line: near(LINES, Number(from.line) || 17), quiet: mins(from.quiet, 10), clock: from.clock === true, keep: from.keep === true, tools: from.tools !== false, notice: from.notice !== false, spot: typeof from.spot === "number" ? Math.min(95, Math.max(20, from.spot)) : 76, h24: typeof from.h24 === "boolean" ? from.h24 : !new Intl.DateTimeFormat(orca.locale, { hour: "numeric" }).resolvedOptions().hour12 });
 const set = settings(saved ?? {});
 
 /** "3시간 12분 대기". */
@@ -564,7 +566,7 @@ new ResizeObserver(() => { refit(); if (follow) toBottom(false); }).observe(view
 new ResizeObserver(() => { if (fresh.size) pin(); }).observe(list); // 펼치고 접거나 글씨를 바꿔 높이가 달라질 때
 document.addEventListener("visibilitychange", () => void poll());
 
-const padL = $("padL") as HTMLInputElement, padR = $("padR") as HTMLInputElement, spotAt = $("spotAt") as HTMLInputElement, link = $("link") as HTMLInputElement, briefOn = $("briefOn") as HTMLInputElement, keepOn = $("keepOn") as HTMLInputElement, toolsOn = $("toolsOn") as HTMLInputElement;
+const padL = $("padL") as HTMLInputElement, padR = $("padR") as HTMLInputElement, spotAt = $("spotAt") as HTMLInputElement, link = $("link") as HTMLInputElement, briefOn = $("briefOn") as HTMLInputElement, keepOn = $("keepOn") as HTMLInputElement, toolsOn = $("toolsOn") as HTMLInputElement, noticeOn = $("noticeOn") as HTMLInputElement;
 const box = $("copyOn") as HTMLInputElement, smaller = $("smaller") as HTMLButtonElement, larger = $("larger") as HTMLButtonElement, tighter = $("tighter") as HTMLButtonElement, looser = $("looser") as HTMLButtonElement, sooner = $("sooner") as HTMLButtonElement, later = $("later") as HTMLButtonElement;
 function apply() {
   // 위쪽을 읽는 중이면 글씨가 커져도 읽던 줄이 그 자리에 있게 한다.
@@ -576,7 +578,7 @@ function apply() {
   list.style.setProperty("--line", String(set.line / 10));
   list.style.setProperty("--left", `${set.left}px`); list.style.setProperty("--right", `${set.right}px`); list.dataset.align = set.align;
   document.querySelectorAll<HTMLElement>("#align button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.align === set.align)));
-  padL.value = String(set.left); padR.value = String(set.right); for (const r of [padL, padR]) r.style.setProperty("--v", r.value); list.style.setProperty("--spot", String(set.spot)); spotAt.value = String(set.spot); spotAt.style.setProperty("--v", String((set.spot - 20) / 0.75)); link.checked = set.link; briefOn.checked = set.brief; keepOn.checked = set.keep; toolsOn.checked = set.tools; list.classList.toggle("quiet", !set.tools);
+  padL.value = String(set.left); padR.value = String(set.right); for (const r of [padL, padR]) r.style.setProperty("--v", r.value); list.style.setProperty("--spot", String(set.spot)); spotAt.value = String(set.spot); spotAt.style.setProperty("--v", String((set.spot - 20) / 0.75)); link.checked = set.link; briefOn.checked = set.brief; keepOn.checked = set.keep; noticeOn.checked = set.notice; toolsOn.checked = set.tools; list.classList.toggle("quiet", !set.tools);
   list.querySelectorAll<HTMLElement>(".gap").forEach(rule);
   for (const [id, v] of [["timeAs", set.clock ? "clock" : "span"], ["hours", set.h24 ? "24" : "12"]] as const) document.querySelectorAll<HTMLElement>(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
   $("quietAt").textContent = set.quiet ? t.mins(set.quiet) : t.off; sooner.disabled = !set.quiet; later.disabled = set.quiet === STEPS[STEPS.length - 1];
@@ -600,7 +602,7 @@ for (const [id, pick] of [["timeAs", (v: string) => { set.clock = v === "clock";
   $(id).addEventListener("click", (e) => { const v = (e.target as Element).closest<HTMLElement>("[data-v]")?.dataset.v; if (v) { pick(v); retime(); } });
 // 설정 초기화: 묻지 않고 바로 하고, 설정 창을 닫을 때까지 같은 버튼으로 되돌릴 수 있다.
 const reset = $("reset"), debug = $("debug"); let before: typeof set | null = null;
-function swap(to: typeof set) { const tools = set.tools; Object.assign(set, to); copy.remove(); folder.remove(); retime(); mark(); void poll(); if (tools !== set.tools && !bar.hidden) reopen(); }
+function swap(to: typeof set) { const tools = set.tools; Object.assign(set, to); copy.remove(); folder.remove(); retime(); mark(); void poll(); void notice(); if (tools !== set.tools && !bar.hidden) reopen(); }
 reset.addEventListener("click", () => { const back = before; before = back ? null : { ...set }; swap(back ?? settings({})); reset.textContent = back ? t.reset : t.undo; reset.classList.toggle("undo", !back); if (!exporting && !ready) tell(back ? "" : t.resetDone); });
 // 오류 정보: 버전, 설정, 개수, 최근 오류만. 글이나 이름은 넣지 않는다.
 debug.title = t.debugTip;
@@ -622,6 +624,8 @@ for (const [b, by] of [[sooner, -1], [later, 1]] as const) b.addEventListener("c
 toolsOn.addEventListener("change", () => { set.tools = toolsOn.checked; copy.remove(); folder.remove(); apply(); mark(); if (!bar.hidden) reopen(); });
 keepOn.addEventListener("change", () => { set.keep = keepOn.checked; apply(); void poll(); });
 briefOn.addEventListener("change", () => { set.brief = briefOn.checked; apply(); });
+noticeOn.addEventListener("change", () => { set.notice = noticeOn.checked; apply(); void notice(); });
+$("noticeName").title = noticeOn.title = t.noticeTip;
 box.addEventListener("change", () => { set.copy = box.checked; apply(); });
 
 // 찾기: 이 채팅의 기록 전체에서 찾고, 누르면 그 자리로 간다.
@@ -913,7 +917,34 @@ save.addEventListener("click", async () => {
 // 2px 선은 화면 배율이 125%, 175%면 모니터 점으로 나누어떨어지지 않아, 놓인 자리에 따라 굵기가 달라진다. 점 개수를 정수로 맞춘 굵기를 쓴다.
 function hair() { $("set").style.setProperty("--hair", `${Math.max(1, Math.round(2 * devicePixelRatio)) / devicePixelRatio}px`); }
 hair(); addEventListener("resize", hair);
-$("set").addEventListener("toggle", () => { hair(); before = null; reset.textContent = t.reset; reset.classList.remove("undo"); if (!ready && !exporting) tell(""); label(); });
+$("set").addEventListener("toggle", () => { hair(); before = null; reset.textContent = t.reset; reset.classList.remove("undo"); if (!ready && !exporting) tell(""); label(); showUpdate(); });
+// 새 버전 알림. 설정 창 맨 위에 두고, 거기서 아직 안 본 버전만 설정 버튼에 점을 찍는다.
+let newest: Update | null = null;
+// 저장소에 못 쓰면 본 버전에 점이 다시 찍히므로 여기에도 둔다.
+let seenVersion = localStorage.getItem("seen");
+function showUpdate() {
+  const shown = set.notice ? newest : null;
+  $("update").hidden = !shown;
+  if (shown) $("updateName").textContent = t.newVersion(shown.version);
+  if (shown && shown.version !== seenVersion && $("set").matches(":popover-open") && !document.hidden) {
+    seenVersion = shown.version;
+    try { localStorage.setItem("seen", seenVersion); } catch { /* 저장소가 차 있어도 점과 툴팁은 이번에 바로 맞춘다. */ }
+  }
+  const dot = !!shown && shown.version !== seenVersion, gear = $("gear");
+  gear.classList.toggle("has-update", dot);
+  gear.title = gear.ariaLabel = dot ? t.settingsUpdate(shown!.version) : t.settings;
+}
+async function notice() {
+  showUpdate();
+  if (document.hidden) return;
+  newest = noticeFor(await orca.plugin.request("update", { on: set.notice }).catch(() => null));
+  showUpdate();
+}
+$("whatsNew").hidden = $("openPage").hidden = !orca.shell;
+$("openPage").addEventListener("click", () => { if (newest) orca.shell?.openExternal(newest.page).catch(report); });
+$("whatsNew").addEventListener("click", () => { if (newest) orca.shell?.openExternal(newest.url).catch(report); });
+void notice(); setInterval(() => void notice(), 60_000);
+document.addEventListener("visibilitychange", () => void notice());
 apply(); label(); redraw();
 orca.on("workspace.changed", () => { eager = performance.now() + 3000; void poll(); });
 void poll(); setInterval(() => { if (document.hidden) return; tick(); void poll(true); }, 500);

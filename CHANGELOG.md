@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.2
+
+- A dot on the settings button tells you when a newer version is in Orca's marketplace. What changed and **Update** are at the top of the settings.
+- It asks GitHub once a day and sends nothing about you or your chats. You can turn it off in the settings.
+- CoT has its own icon in the marketplace.
+- The settings fit when the panel is at its narrowest.
+
 ## 1.1.1
 
 - Copying a command with several lines keeps its line breaks. Unfolding the line shows them too.

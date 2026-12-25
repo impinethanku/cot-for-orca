@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import fsp from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
-import activate from "../src/worker.ts";
+import activate, { deactivate } from "../src/worker.ts";
 import { orcaDir } from "../src/records.ts";
 import { LONG } from "../src/thoughts.ts";
 
@@ -35,7 +35,10 @@ async function save(panel: string, start: object) {
   return out;
 }
 
+const realFetch = globalThis.fetch;
 before(() => {
+  // 시험이 진짜 GitHub에 묻지 않게 한다. 워커는 시작할 때의 fetch를 쓴다.
+  globalThis.fetch = (async () => new Response('{"statusVersion":1,"repos":{"impinethanku/cot-for-orca":{"state":"listed","ref":"refs/tags/impinethanku/cot-for-orca/99.0.0"}}}')) as typeof fetch;
   process.env.ORCA_USER_DATA_PATH = dir;
   mkdirSync(join(dir, "profiles", "dev"), { recursive: true }); mkdirSync(work);
   writeFileSync(join(dir, "orca-profile-index.json"), JSON.stringify({ activeProfileId: "dev" }));
@@ -47,7 +50,7 @@ before(() => {
   chat("a", "folder:a"); tab("folder:a", "structured-agent-session-a"); think("a", "1", "A 채팅 생각."); doc(["activeWorktreeId"], "folder:a");
   activate({ host: { call: async () => { if (now instanceof Error) throw now; return now; } }, panels: { handle: (n: string, h: any) => { handlers.set(n, h); } }, commands: { register: (n: string, h: any) => { handlers.set(`command:${n}`, h); } }, log: () => {} } as any);
 });
-after(() => { j.close(); p.close(); if (was === undefined) delete process.env.ORCA_USER_DATA_PATH; else process.env.ORCA_USER_DATA_PATH = was; setTimeout(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }), 5200).ref(); });
+after(() => { deactivate(); globalThis.fetch = realFetch; j.close(); p.close(); if (was === undefined) delete process.env.ORCA_USER_DATA_PATH; else process.env.ORCA_USER_DATA_PATH = was; setTimeout(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }), 5200).ref(); });
 
 test("프로필 폴더는 Orca가 알려 준 곳", () => assert.equal(orcaDir(), dir));
 test("아직 안 적힌 작업 공간에서는 다른 채팅을 안 보임", async () => {
@@ -326,4 +329,21 @@ test("표시줄 버튼은 누른 그 판의 키만 고름", async () => {
   assert.equal(ownKey([p("x.cot-panel", "running", false, "other")], "/p/plugins/x.cot-panel/h"), null);
   assert.equal(ownKey([dev], inMarket), null);
   assert.equal(ownKey([market, dev], "/home/a/impinethanku.cot-panel/cot"), "local.cot-panel");
+});
+
+test("새 버전 알림: 시작 뒤 확인을 걸고, 패널이 켬을 알려 주면 새 버전을 주고, 끄면 안 줌", async () => {
+  mkdirSync(join(dir, "cot-panel"), { recursive: true });
+  writeFileSync(join(dir, "cot-panel", "update.json"), JSON.stringify({ checkedAt: 0, tag: "" }));
+  const fresh = new Map<string, (input: unknown, ctx: unknown) => Promise<any>>(), checks: (() => void)[] = [], real = globalThis.setTimeout;
+  globalThis.setTimeout = ((run: () => void, ms?: number) => { if (ms === 30_000) checks.push(run); return real(run, ms); }) as typeof setTimeout;
+  try { activate({ panels: { handle: (name: string, f: any) => fresh.set(name, f) }, commands: { register: () => {} }, log: () => {} } as never); }
+  finally { globalThis.setTimeout = real; }
+  const update = (on: boolean) => fresh.get("update")!({ on }, { panel: { id: "p1" } });
+  assert.equal(await update(true), null); // 아직 안 물었다
+  assert.equal(checks.length, 1);
+  checks[0]!();
+  for (let i = 0; i < 50 && !(await update(true)); i++) await new Promise((done) => real(done, 20));
+  assert.equal((await update(true)).version, "99.0.0");
+  assert.equal(await update(false), null);
+  assert.equal((await update(true)).version, "99.0.0");
 });
