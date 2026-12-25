@@ -926,7 +926,10 @@ function showUpdate() {
   const shown = set.notice ? newest : null;
   $("update").hidden = !shown;
   if (shown) $("updateName").textContent = t.newVersion(shown.version);
-  if (shown && shown.version !== seenVersion && $("set").matches(":popover-open") && !document.hidden) localStorage.setItem("seen", (seenVersion = shown.version));
+  if (shown && shown.version !== seenVersion && $("set").matches(":popover-open") && !document.hidden) {
+    seenVersion = shown.version;
+    try { localStorage.setItem("seen", seenVersion); } catch { /* 저장소가 차 있어도 점과 툴팁은 이번에 바로 맞춘다. */ }
+  }
   const dot = !!shown && shown.version !== seenVersion, gear = $("gear");
   gear.classList.toggle("has-update", dot);
   gear.title = gear.ariaLabel = dot ? t.settingsUpdate(shown!.version) : t.settings;
