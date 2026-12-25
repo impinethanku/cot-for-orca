@@ -3,14 +3,6 @@ html, body { height: 100%; margin: 0; }
 html.light { color-scheme: light; }
 html.dark { color-scheme: dark; }
 body { display: flex; flex-direction: column; position: relative; background: var(--orca-background); color: var(--orca-foreground); font-family: var(--orca-font-sans); }
-#update { display: flex; align-items: flex-start; gap: 8px; padding: 4px 8px 4px 16px; border-bottom: 1px solid var(--orca-border); font-size: 12px; line-height: 18px; }
-#update[hidden], #whatsNew[hidden], #openPage[hidden] { display: none; }
-#update > div { flex: 1; min-width: 0; padding: 4px 0; word-break: keep-all; }
-#update b { font-weight: 600; margin-right: 4px; }
-#update span { display: block; text-wrap: balance; color: var(--orca-muted-foreground); }
-#whatsNew { padding: 0; margin-right: 4px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
-#openPage { min-height: 24px; margin: 4px 0 2px; padding: 0 10px; border: 1px solid var(--orca-border); border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
-#openPage:hover { background: var(--orca-accent); color: var(--orca-accent-foreground); }
 header { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 16px; border-bottom: 1px solid var(--orca-border); font-size: 12px; }
 header div { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header b { font-weight: 600; font-size: 13px; }
@@ -94,11 +86,11 @@ code { font-family: var(--orca-font-mono); font-size: 0.88em; }
 #now:hover { background: var(--orca-accent); color: var(--orca-accent-foreground); }
 #now:focus-visible { outline: 2px solid var(--orca-ring); outline-offset: 2px; }
 svg { display: block; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-#gear, #seek, #up, #down, #shut, #closeNotice, .copy { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--orca-muted-foreground); cursor: pointer; }
+#gear, #seek, #up, #down, #shut, .copy { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--orca-muted-foreground); cursor: pointer; }
 /* 문장이 끝난 바로 뒤에 겹쳐 띄워 글 자리를 차지하지 않는다 */
 .copy { position: absolute; display: inline-grid; margin: calc((15.5px * var(--line) * var(--size) - 26px) / 2) 0 0 2px; background: var(--orca-background); }
 .work .copy { z-index: 1; margin-top: calc((18px * var(--size) - 26px) / 2); }
-#gear:hover, #closeNotice:hover, #seek:hover, #up:enabled:hover, #down:enabled:hover, #shut:hover, #seek[aria-expanded="true"], .copy:hover { background: var(--orca-accent); color: var(--orca-accent-foreground); }
+#gear:hover, #seek:hover, #up:enabled:hover, #down:enabled:hover, #shut:hover, #seek[aria-expanded="true"], .copy:hover { background: var(--orca-accent); color: var(--orca-accent-foreground); }
 #set { position: fixed; inset: 42px 8px auto auto; max-width: calc(100vw - 16px); max-height: calc(100vh - 50px); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--orca-border) transparent; margin: 0; padding: 6px 14px; border: 1px solid var(--orca-border); border-radius: var(--orca-radius); background: var(--orca-popover); color: var(--orca-popover-foreground); font-size: 13px; }
 #set .group { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--orca-border); }
 .row { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
@@ -168,6 +160,16 @@ p.found { border-radius: 4px; background: color-mix(in srgb, var(--orca-ring) 22
 /* 열은 창 하나에 한 번만 정하고 모든 줄이 물려받는다. 이름 열은 가장 긴 이름만큼만 */
 #set:popover-open { display: grid; grid-template-columns: max-content 108px; column-gap: 16px; }
 #set > * { grid-column: 1 / -1; }
+/* A newer release: its name, notes and button kept close together at the top of the settings. It takes the width the settings have. */
+#update { contain: inline-size; display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; min-height: 36px; padding: 2px 0; }
+#update[hidden], #whatsNew[hidden], #openPage[hidden] { display: none; }
+#update b { font-weight: 600; }
+#set #whatsNew { min-width: 0; padding: 0; border: 0; border-radius: 4px; color: var(--orca-muted-foreground); font-size: 12px; text-decoration: underline; }
+#set #whatsNew:hover:enabled { background: none; color: var(--orca-foreground); }
+#update:not([hidden]) + .pads { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--orca-border); }
+/* The only mark of a newer release outside the settings: a dot beside the icon's top right, not over it. */
+#gear.has-update { position: relative; }
+#gear.has-update::after { content: ""; position: absolute; top: 2px; right: 1px; width: 6px; height: 6px; border-radius: 50%; background: #3b82f6; }
 .pads { display: grid; grid-template-columns: subgrid; align-items: center; }
 .pads > * { min-height: 32px; display: flex; align-items: center; }
 .pads .sub { padding-left: 10px; color: var(--orca-muted-foreground); }

@@ -7,9 +7,9 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <div id="update" role="status" hidden><div><p><b id="updateName"></b> <button id="whatsNew" data-t="whatsNew"></button> <span data-t="updateHow"></span></p><button id="openPage" data-t="openPage"></button></div><button id="closeNotice" data-l="closeNotice"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <header><div><b id="bot"></b><span id="title"></span></div><span id="state" role="status"></span><button id="seek" data-l="seek" aria-expanded="false" aria-controls="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button><button id="gear" popovertarget="set" data-l="settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></header>
     <div id="set" popover role="dialog" data-l="settings">
+      <div id="update" hidden><b id="updateName"></b><button id="whatsNew" data-t="whatsNew"></button><button id="openPage" data-t="openPage"></button></div>
       <div class="pads">
         <span data-t="size"></span><div class="size step"><button id="smaller" data-l="smaller"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><output id="size"></output><button id="larger" data-l="larger"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button></div>
         <span data-t="spacing"></span><div class="size step"><button id="tighter" data-l="tighter"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button><output id="spacing"></output><button id="looser" data-l="looser"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button></div>

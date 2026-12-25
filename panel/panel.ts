@@ -2,7 +2,7 @@ import { ageing, anew, clockReserve, clockWide, dwell, evict, fitCount, flowAt, 
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
-import { noticeFor, showNotice } from "../src/notice.ts";
+import { noticeFor } from "../src/notice.ts";
 import type { Update } from "../src/update.ts";
 import type { Texts } from "../src/thoughts.ts";
 import type { Found, Hit } from "../src/find.ts";
@@ -578,7 +578,7 @@ function apply() {
   list.style.setProperty("--line", String(set.line / 10));
   list.style.setProperty("--left", `${set.left}px`); list.style.setProperty("--right", `${set.right}px`); list.dataset.align = set.align;
   document.querySelectorAll<HTMLElement>("#align button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.align === set.align)));
-  padL.value = String(set.left); padR.value = String(set.right); for (const r of [padL, padR]) r.style.setProperty("--v", r.value); list.style.setProperty("--spot", String(set.spot)); spotAt.value = String(set.spot); spotAt.style.setProperty("--v", String((set.spot - 20) / 0.75)); link.checked = set.link; briefOn.checked = set.brief; keepOn.checked = set.keep; noticeOn.checked = set.notice; if (!set.notice) $("update").hidden = true; toolsOn.checked = set.tools; list.classList.toggle("quiet", !set.tools);
+  padL.value = String(set.left); padR.value = String(set.right); for (const r of [padL, padR]) r.style.setProperty("--v", r.value); list.style.setProperty("--spot", String(set.spot)); spotAt.value = String(set.spot); spotAt.style.setProperty("--v", String((set.spot - 20) / 0.75)); link.checked = set.link; briefOn.checked = set.brief; keepOn.checked = set.keep; noticeOn.checked = set.notice; toolsOn.checked = set.tools; list.classList.toggle("quiet", !set.tools);
   list.querySelectorAll<HTMLElement>(".gap").forEach(rule);
   for (const [id, v] of [["timeAs", set.clock ? "clock" : "span"], ["hours", set.h24 ? "24" : "12"]] as const) document.querySelectorAll<HTMLElement>(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
   $("quietAt").textContent = set.quiet ? t.mins(set.quiet) : t.off; sooner.disabled = !set.quiet; later.disabled = set.quiet === STEPS[STEPS.length - 1];
@@ -917,21 +917,29 @@ save.addEventListener("click", async () => {
 // 2px 선은 화면 배율이 125%, 175%면 모니터 점으로 나누어떨어지지 않아, 놓인 자리에 따라 굵기가 달라진다. 점 개수를 정수로 맞춘 굵기를 쓴다.
 function hair() { $("set").style.setProperty("--hair", `${Math.max(1, Math.round(2 * devicePixelRatio)) / devicePixelRatio}px`); }
 hair(); addEventListener("resize", hair);
-$("set").addEventListener("toggle", () => { hair(); before = null; reset.textContent = t.reset; reset.classList.remove("undo"); if (!ready && !exporting) tell(""); label(); });
-// 새 버전 알림. 닫은 버전은 다시 띄우지 않는다.
+$("set").addEventListener("toggle", () => { hair(); before = null; reset.textContent = t.reset; reset.classList.remove("undo"); if (!ready && !exporting) tell(""); label(); showUpdate(); });
+// 새 버전 알림. 설정 창 맨 위에 두고, 거기서 아직 안 본 버전만 설정 버튼에 점을 찍는다.
 let newest: Update | null = null;
-// 저장소에 못 쓰면 닫은 알림이 다시 나오므로 여기에도 둔다.
-let closedVersion = localStorage.getItem("closed");
+// 저장소에 못 쓰면 본 버전에 점이 다시 찍히므로 여기에도 둔다.
+let seenVersion = localStorage.getItem("seen");
+function showUpdate() {
+  const shown = set.notice ? newest : null;
+  $("update").hidden = !shown;
+  if (shown) $("updateName").textContent = t.newVersion(shown.version);
+  if (shown && shown.version !== seenVersion && $("set").matches(":popover-open") && !document.hidden) localStorage.setItem("seen", (seenVersion = shown.version));
+  const dot = !!shown && shown.version !== seenVersion, gear = $("gear");
+  gear.classList.toggle("has-update", dot);
+  gear.title = gear.ariaLabel = dot ? t.settingsUpdate(shown!.version) : t.settings;
+}
 async function notice() {
+  showUpdate();
   if (document.hidden) return;
-  const found = await orca.plugin.request("update", { on: set.notice }).catch(() => null);
-  newest = set.notice ? noticeFor(found, closedVersion) : null;
-  showNotice($("update"), $("updateName"), newest ? t.newVersion(newest.version) : null);
+  newest = noticeFor(await orca.plugin.request("update", { on: set.notice }).catch(() => null));
+  showUpdate();
 }
 $("whatsNew").hidden = $("openPage").hidden = !orca.shell;
 $("openPage").addEventListener("click", () => { if (newest) orca.shell?.openExternal(newest.page).catch(report); });
 $("whatsNew").addEventListener("click", () => { if (newest) orca.shell?.openExternal(newest.url).catch(report); });
-$("closeNotice").addEventListener("click", () => { $("update").hidden = true; if (newest) localStorage.setItem("closed", (closedVersion = newest.version)); });
 void notice(); setInterval(() => void notice(), 60_000);
 document.addEventListener("visibilitychange", () => void notice());
 apply(); label(); redraw();

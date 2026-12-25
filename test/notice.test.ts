@@ -1,31 +1,29 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { noticeFor, showNotice } from "../src/notice.ts";
+import { noticeFor } from "../src/notice.ts";
 
-test("a newer release shows until its own notice is closed; a later one shows again", () => {
+const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+
+test("only a release with a version and its notes is shown", () => {
   const u = { version: "1.2.0", url: "https://github.com/x" };
-  assert.deepEqual(noticeFor(u, null), u);
-  assert.equal(noticeFor(u, "1.2.0"), null);
-  assert.deepEqual(noticeFor(u, "1.1.0"), u);
-  for (const odd of [null, undefined, {}, "1.2.0"]) assert.equal(noticeFor(odd, null), null);
+  assert.deepEqual(noticeFor(u), u);
+  for (const odd of [null, undefined, {}, "1.2.0", { version: "1.2.0" }]) assert.equal(noticeFor(odd), null);
 });
 
-test("알림 영역은 바뀔 때만 다시 씀", () => {
-  let writes = 0;
-  const box = new Proxy({ hidden: true }, { set: (o, k, v) => (writes++, Reflect.set(o, k, v)) });
-  const name = new Proxy({ textContent: "" as string | null }, { set: (o, k, v) => (writes++, Reflect.set(o, k, v)) });
-  showNotice(box, name, "새 버전 2.0.0"); showNotice(box, name, "새 버전 2.0.0");
-  assert.equal(writes, 2);
-  showNotice(box, name, null); showNotice(box, name, null);
-  assert.equal(writes, 3);
-  assert.equal(box.hidden, true);
-});
-
-test("패널이 설정을 워커에 보내고, 닫은 알림은 닫힌 채로 둠", () => {
-  const panel = readFileSync(new URL("../panel/panel.ts", import.meta.url), "utf8");
+test("the panel sends the setting and marks the gear until the settings have shown the version", () => {
+  const panel = read("panel/panel.ts");
   assert.match(panel, /request\("update", \{ on: set\.notice \}\)/);
   assert.match(panel, /noticeOn\.addEventListener\("change", \(\) => \{ set\.notice = noticeOn\.checked; apply\(\); void notice\(\)/);
-  assert.match(panel, /\$\("closeNotice"\)\.addEventListener[^\n]*localStorage\.setItem\("closed", \(closedVersion = newest\.version\)\)/);
+  assert.match(panel, /const shown = set\.notice \? newest : null/);
+  assert.match(panel, /matches\(":popover-open"\) && !document\.hidden\) localStorage\.setItem\("seen", \(seenVersion = shown\.version\)\)/);
+  assert.match(panel, /classList\.toggle\("has-update", dot\)/);
+  assert.match(panel, /\$\("set"\)\.addEventListener\("toggle"[^\n]*showUpdate\(\)/);
   assert.match(panel, /setInterval\(\(\) => void notice\(\), 60_000\)/);
+});
+
+test("the release is shown first in the settings, with nothing over the panel and nothing to close", () => {
+  const html = read("panel/index.html");
+  assert.match(html, /<div id="set" popover[^>]*>\s*<div id="update" hidden>/);
+  assert.doesNotMatch(html, /closeNotice/);
 });
