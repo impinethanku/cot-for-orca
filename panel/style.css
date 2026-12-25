@@ -158,12 +158,15 @@ p.found { border-radius: 4px; background: color-mix(in srgb, var(--orca-ring) 22
 #view:has(.chunk) { overflow-anchor: auto; }
 /* 설정: 이름은 왼쪽 한 줄, 조절하는 것은 모두 같은 폭으로 오른쪽 한 줄에 맞춘다 */
 /* 열은 창 하나에 한 번만 정하고 모든 줄이 물려받는다. 이름 열은 가장 긴 이름만큼만 */
-#set:popover-open { display: grid; grid-template-columns: max-content 108px; column-gap: 16px; }
+/* 좁은 패널에서는 이름 열이 줄어 긴 이름이 낱말 사이에서 넘어가고, 조절하는 것은 잘리지 않는다 */
+#set:popover-open { display: grid; grid-template-columns: minmax(0, max-content) 108px; column-gap: 16px; word-break: keep-all; }
 #set > * { grid-column: 1 / -1; }
 /* A newer release: its name, notes and button kept close together at the top of the settings. It takes the width the settings have. */
 #update { contain: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 36px; padding: 4px 0 6px; }
 #update[hidden], #whatsNew[hidden], #openPage[hidden] { display: none; }
 #update b { font-weight: 600; }
+/* 업데이트는 늘 오른쪽 끝, 다음 줄로 넘어가도 */
+#openPage { margin-left: auto; }
 #set #whatsNew { min-width: 0; padding: 0; border: 0; border-radius: 4px; color: var(--orca-muted-foreground); font-size: 12px; text-decoration: underline; }
 #set #whatsNew:hover:enabled { background: none; color: var(--orca-foreground); }
 #update:not([hidden]) + .pads { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--orca-border); }
@@ -198,7 +201,7 @@ p.found { border-radius: 4px; background: color-mix(in srgb, var(--orca-ring) 22
 #set label.pads { cursor: pointer; }
 #set label.pads > * { min-height: 30px; }
 #set label.pads > input { min-height: 0; }
-.foot { display: grid; grid-template-columns: max-content max-content; justify-content: space-between; }
+.foot { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); justify-content: space-between; }
 .foot > * { justify-self: start; }
 .foot > :nth-child(even) { justify-self: end; }
 #set #reset, #set #debug { min-width: 0; height: 28px; padding: 0; border: 0; border-radius: 4px; color: var(--orca-muted-foreground); font-size: 12px; }

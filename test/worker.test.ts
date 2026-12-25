@@ -38,7 +38,7 @@ async function save(panel: string, start: object) {
 const realFetch = globalThis.fetch;
 before(() => {
   // 시험이 진짜 GitHub에 묻지 않게 한다. 워커는 시작할 때의 fetch를 쓴다.
-  globalThis.fetch = (async () => new Response('{"tag_name":"v99.0.0"}')) as typeof fetch;
+  globalThis.fetch = (async () => new Response('[{"ref":"refs/tags/impinethanku/cot-for-orca/99.0.0"}]')) as typeof fetch;
   process.env.ORCA_USER_DATA_PATH = dir;
   mkdirSync(join(dir, "profiles", "dev"), { recursive: true }); mkdirSync(work);
   writeFileSync(join(dir, "orca-profile-index.json"), JSON.stringify({ activeProfileId: "dev" }));
