@@ -9,6 +9,7 @@
   "author": { "name": "impinethanku" },
   "repository": "https://github.com/impinethanku/cot-for-orca",
   "license": "MIT",
+  "icon": "media/icon.png",
   "cover": { "path": "media/cover.png", "alt": "CoT: while the agent thinks about redesigning the whole page, you step in with: Wait, just the button!" },
   "engines": { "orca": ">=1.4.300" },
   "main": "src/worker.ts",
