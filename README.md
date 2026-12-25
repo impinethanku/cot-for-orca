@@ -159,7 +159,7 @@ On a Mac, use `Cmd` instead of `Ctrl`.
 ## Before you install
 
 - **It runs with full access.** Orca has no public way to read an agent's thinking, so CoT reads Orca's own chat database on your computer. That needs trusted-worker access, which also lets it open the files you click and follow the chat you're looking at.
-- **Nothing leaves your computer.** It never writes to the database and makes no network requests, no AI calls and no tracking. It only checks for new thoughts while the panel is visible.
+- **Your chats never leave your computer.** It never writes to Orca's database and makes no AI calls and no tracking. Its one network request asks GitHub once a day whether a newer version is out, sends nothing about you or your chats (you can turn it off in the panel's settings), and keeps the answer in a `cot-panel` folder inside Orca's data folder. It only checks for new thoughts while the panel is visible.
 - **An Orca update can change the database.** If that happens, CoT tells you and may need an update.
 - **Chats on this computer only.** Chats over SSH or on a paired Orca server aren't supported.
 

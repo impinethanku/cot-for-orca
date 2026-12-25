@@ -327,3 +327,14 @@ test("표시줄 버튼은 누른 그 판의 키만 고름", async () => {
   assert.equal(ownKey([dev], inMarket), null);
   assert.equal(ownKey([market, dev], "/home/a/impinethanku.cot-panel/cot"), "local.cot-panel");
 });
+
+test("새 버전 알림: 알아 둔 새 버전을 알려 주고, 끄면 알리지 않음", async () => {
+  mkdirSync(join(dir, "cot-panel"), { recursive: true });
+  writeFileSync(join(dir, "cot-panel", "update.json"), JSON.stringify({ checkedAt: Date.now(), tag: "v99.0.0" }));
+  const fresh = new Map<string, (input: unknown, ctx: unknown) => Promise<any>>();
+  activate({ panels: { handle: (name: string, f: any) => fresh.set(name, f) }, commands: { register: () => {} }, log: () => {} } as never);
+  const update = (on: boolean) => fresh.get("update")!({ on }, { panel: { id: "p1" } });
+  assert.equal((await update(true)).version, "99.0.0");
+  assert.equal(await update(false), null);
+  assert.equal((await update(true)).version, "99.0.0");
+});
