@@ -1,6 +1,6 @@
 /** 화면 문구. Orca 언어가 한국어면 한국어, 그 밖에는 영어. */
 const en = {
-  newVersion: (v: string) => `New version ${v}`, whatsNew: "What’s new", updateHow: "Update it in Settings\u00a0→\u00a0Plugins.", openPage: "Open plugin page", closeNotice: "Dismiss the notice for this version", notice: "New version notice", noticeTip: "Asks GitHub once a day whether a newer version is out",
+  newVersion: (v: string) => `New version ${v}`, whatsNew: "What’s new", updateHow: "Also in Settings\u00a0→\u00a0Plugins.", openPage: "Update", closeNotice: "Dismiss the notice for this version", notice: "New version notice", noticeTip: "Asks GitHub once a day whether a newer version is out",
   thinking: "Thinking", tool: "Running a tool", answering: "Writing the answer", doneAria: "Answer finished",
   settings: "Settings", size: "Text size", spacing: "Line spacing", tighter: "Less line spacing", looser: "More line spacing", smaller: "Smaller text", larger: "Larger text",
   align: "Align", left: "Left", center: "Center", right: "Right", margin: "Margin", padLeft: "Left margin", padRight: "Right margin", link: "Change both margins together", spot: "Latest line position", spotTip: "How far down the panel the latest line sits. Left is higher, right is lower",
@@ -13,7 +13,7 @@ const en = {
   more: (n: number) => `(+${n})`, unfold: (n: number) => `+${n} more ${n === 1 ? "sentence" : "sentences"}`, unfoldLong: "Show all", exported: "Exported",
 };
 const ko: typeof en = {
-  newVersion: (v) => `새 버전 ${v}`, whatsNew: "바뀐 점", updateHow: "업데이트는 설정\u00a0→\u00a0플러그인에서 합니다.", openPage: "플러그인 페이지 열기", closeNotice: "이 버전 알림 닫기", notice: "새 버전 알림", noticeTip: "하루에 한 번 GitHub에서 새 버전을 확인합니다",
+  newVersion: (v) => `새 버전 ${v}`, whatsNew: "바뀐 점", updateHow: "설정\u00a0→\u00a0플러그인에서도 됩니다.", openPage: "업데이트", closeNotice: "이 버전 알림 닫기", notice: "새 버전 알림", noticeTip: "하루에 한 번 GitHub에서 새 버전을 확인합니다",
   thinking: "생각 중", tool: "도구 실행 중", answering: "답변 쓰는 중", doneAria: "답변 끝",
   settings: "설정", size: "글씨 크기", spacing: "줄 간격", tighter: "줄 간격 좁게", looser: "줄 간격 넓게", smaller: "글씨 작게", larger: "글씨 크게",
   align: "정렬", left: "왼쪽", center: "가운데", right: "오른쪽", margin: "여백", padLeft: "왼쪽 여백", padRight: "오른쪽 여백", link: "여백 같이 조절", spot: "마지막 글 위치", spotTip: "마지막 글이 패널의 어느 높이에 올지 정합니다. 왼쪽은 위, 오른쪽은 아래입니다",

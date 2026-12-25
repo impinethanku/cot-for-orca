@@ -5,7 +5,7 @@
   "id": "cot-panel",
   "name": "CoT",
   "version": "1.1.1",
-  "description": "Shows the chain of thought of the chat you are looking at, one sentence at a time, in the right sidebar. Reads Orca's chat history on this computer only and sends nothing.",
+  "description": "Shows the chain of thought of the chat you are looking at, one sentence at a time, in the right sidebar. Reads Orca's chat history on this computer only. The one thing it sends is a once-a-day question to GitHub about a newer version, which you can turn off.",
   "author": { "name": "impinethanku" },
   "repository": "https://github.com/impinethanku/cot-for-orca",
   "license": "MIT",
