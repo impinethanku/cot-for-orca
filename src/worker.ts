@@ -14,7 +14,7 @@ import { orcaDir } from "./records.ts";
 import { keepChecking, updates } from "./update.ts";
 
 /** orca-plugin.json의 version과 같게 둔다(시험이 확인). */
-const VERSION = "1.1.1";
+const VERSION = "1.1.2";
 let stopChecking = () => {};
 export const deactivate = () => stopChecking();
 /** keep: /clear 앞의 생각도 보인다(설정). */
