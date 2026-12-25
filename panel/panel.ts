@@ -2,7 +2,7 @@ import { ageing, anew, clockReserve, clockWide, dwell, evict, fitCount, flowAt, 
 import { strings } from "../src/strings.ts";
 import { joinParts, lead, type Chat, type Gap, type Item, type Part, type Why } from "../src/parts.ts";
 import { kind } from "../src/safe.ts";
-import { noticeFor } from "../src/notice.ts";
+import { noticeFor, showNotice } from "../src/notice.ts";
 import type { Update } from "../src/update.ts";
 import type { Texts } from "../src/thoughts.ts";
 import type { Found, Hit } from "../src/find.ts";
@@ -920,17 +920,18 @@ hair(); addEventListener("resize", hair);
 $("set").addEventListener("toggle", () => { hair(); before = null; reset.textContent = t.reset; reset.classList.remove("undo"); if (!ready && !exporting) tell(""); label(); });
 // 새 버전 알림. 닫은 버전은 다시 띄우지 않는다.
 let newest: Update | null = null;
+// 저장소에 못 쓰면 닫은 알림이 다시 나오므로 여기에도 둔다.
+let closedVersion = localStorage.getItem("closed");
 async function notice() {
   if (document.hidden) return;
   const found = await orca.plugin.request("update", { on: set.notice }).catch(() => null);
-  newest = set.notice ? noticeFor(found, localStorage.getItem("closed")) : null;
-  if (newest) $("updateName").textContent = t.newVersion(newest.version);
-  $("update").hidden = !newest;
+  newest = set.notice ? noticeFor(found, closedVersion) : null;
+  showNotice($("update"), $("updateName"), newest ? t.newVersion(newest.version) : null);
 }
 $("whatsNew").hidden = $("openPage").hidden = !orca.shell;
 $("openPage").addEventListener("click", () => { if (newest) orca.shell?.openExternal(newest.page).catch(report); });
 $("whatsNew").addEventListener("click", () => { if (newest) orca.shell?.openExternal(newest.url).catch(report); });
-$("closeNotice").addEventListener("click", () => { if (newest) localStorage.setItem("closed", newest.version); $("update").hidden = true; });
+$("closeNotice").addEventListener("click", () => { $("update").hidden = true; if (newest) localStorage.setItem("closed", (closedVersion = newest.version)); });
 void notice(); setInterval(() => void notice(), 60_000);
 document.addEventListener("visibilitychange", () => void notice());
 apply(); label(); redraw();

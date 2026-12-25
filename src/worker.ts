@@ -35,7 +35,7 @@ export default function activate(orca: OrcaWorkerApi) {
   stopChecking = keepChecking(update.check);
   orca.panels.handle("update", async (input) => {
     const { on } = (input ?? {}) as { on?: boolean };
-    if (typeof on === "boolean" && (await update.setOn(on)) && on) await update.check();
+    if (typeof on === "boolean" && (await update.setOn(on))) await update.check();
     return update.current();
   });
   const sent = new Map<string, Sent>(), saving = new Map<string, Saving>();

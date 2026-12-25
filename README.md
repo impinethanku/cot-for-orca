@@ -197,6 +197,8 @@ orca plugin uninstall <key>
 
 Replace `<key>` with the plugin key shown by `orca plugin list`. For CoT, the key is `impinethanku.cot-panel`.
 
+Removing the plugin leaves the `cot-panel` folder inside Orca's data folder, so delete it yourself.
+
 Found a bug? Open an issue and paste **Copy debug info** from settings. It leaves out chat text, file names and error messages.
 
 ## More for Orca
